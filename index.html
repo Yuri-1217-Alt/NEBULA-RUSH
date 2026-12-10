@@ -1,0 +1,5114 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><script data-bard-client-injected="true">(function(firebaseConfig, initialAuthToken, appId) {
+        window.__firebase_config = firebaseConfig;
+        window.__initial_auth_token = initialAuthToken;
+        window.__app_id = appId;
+            })("\n{\n  \"apiKey\": \"AIzaSyCqyCcs2R2e7AegGjvFAwG98wlamtbHvZY\",\n  \"authDomain\": \"bard-frontend.firebaseapp.com\",\n  \"projectId\": \"bard-frontend\",\n  \"storageBucket\": \"bard-frontend.firebasestorage.app\",\n  \"messagingSenderId\": \"175205271074\",\n  \"appId\": \"1:175205271074:web:2b7bd4d34d33bf38e6ec7b\"\n}\n","eyJhbGciOiJSUzI1NiIsImtpZCI6ImU1MzJlZTE3NDhmMzVlYzA5NDhjNzI4ODgzMWYwYjZmZTU3OThhZWIiLCJ0eXAiOiJKV1QifQ.eyJzdWIiOiJmaXJlYmFzZS1hZG1pbnNkay1mYnN2Y0BiYXJkLWZyb250ZW5kLmlhbS5nc2VydmljZWFjY291bnQuY29tIiwiYXVkIjoiaHR0cHM6Ly9pZGVudGl0eXRvb2xraXQuZ29vZ2xlYXBpcy5jb20vZ29vZ2xlLmlkZW50aXR5LmlkZW50aXR5dG9vbGtpdC52MS5JZGVudGl0eVRvb2xraXQiLCJ1aWQiOiIwMDM4MjkxOTIzMDU3NjY0MjM0MCIsImlzcyI6ImZpcmViYXNlLWFkbWluc2RrLWZic3ZjQGJhcmQtZnJvbnRlbmQuaWFtLmdzZXJ2aWNlYWNjb3VudC5jb20iLCJjbGFpbXMiOnsiYXBwSWQiOiJjX2IxN2QyZDViNjhiNjU1ODhfaW5kZXguaHRtbC02NjcifSwiZXhwIjoxNzk2ODc4MTY3LCJpYXQiOjE3OTY4NzQ1NjcsImFsZyI6IlJTMjU2In0.KBaww4OWrt6pynPsElZOcqi8lh7O-XtkZWuZZPhbYU5NKiyvxtKOBhL8q3QQ15JIZmmBva10Hx02faEIJM-tq8vI5c4Ux9zAOckMnnF675LbmpOPZ-RyS6CLQTM1g1sHADVYZddgliTayEwrihXdLrQ-U5cMcgWDkK9nKeNQ_d9a_6NOTd4WOdLOMvq4AfUGAWoA2fPecw0uu0EC-tsLYIQNjRTP3SXs044IUrB3rCtXkTookGGI-HQwL-0ESocwXV8BFgc2wEuZLTTUb-bDCPXxzDv057dvnGbbcKamCX5AuMQgJX7luY-UVvjWpKiy2loQgqDE3t4KW06WdDOZng","c_b17d2d5b68b65588_index.html-667")</script><script data-bard-client-injected="true">
+  document.addEventListener('input', (event) => {
+    if (event.target && (event.target.isContentEditable || event.target.hasAttribute('contenteditable'))) {
+      const clonedDoc = document.cloneNode(true);
+      const injectedScripts = clonedDoc.querySelectorAll('[data-bard-client-injected="true"]');
+      injectedScripts.forEach(el => el.remove());
+      window.parent.postMessage({
+        type: 'inlineEdit',
+        html: '<!DOCTYPE html>\n' + clonedDoc.documentElement.outerHTML
+      }, '*');
+    }
+  });
+</script><script data-bard-client-injected="true">(function(){'use strict';window.addEventListener("message",a=>{a.data&&a.data.type==="SUPPLEMENTAL_DATA_UPDATE"&&window.dispatchEvent(new CustomEvent("supplementaldataupdate",{detail:a.data.data}))});}).call(this);
+</script><script data-bard-client-injected="true">(function() {
+  const SCROLL_KEYS = new Set([
+    'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+    ' ', 'Spacebar', 'PageUp', 'PageDown', 'Home', 'End',
+  ]);
+  const HORIZONTAL_KEYS = new Set(['ArrowLeft', 'ArrowRight']);
+
+  function isTextEntryTarget(target) {
+    if (!target) return false;
+    const tagName = target.tagName;
+    return tagName === 'INPUT' || tagName === 'TEXTAREA' ||
+        tagName === 'SELECT' || target.isContentEditable === true;
+  }
+
+  // An element absorbs the key only if it both overflows on the axis being
+  // scrolled and is configured to scroll on that axis. The cheap dimension
+  // test runs first because getComputedStyle forces a style recalc, and this
+  // runs on every keypress. Each axis is read from its own longhand: the
+  // 'overflow' shorthand serializes as two values when the axes differ, which
+  // is the common 'overflow-x: hidden; overflow-y: auto' pane.
+  function canScroll(node, horizontal) {
+    const overflows = horizontal ? node.scrollWidth > node.clientWidth
+                                 : node.scrollHeight > node.clientHeight;
+    if (!overflows) return false;
+    const style = window.getComputedStyle(node);
+    const overflow = horizontal ? style.overflowX : style.overflowY;
+    return overflow === 'auto' || overflow === 'scroll';
+  }
+
+  // Walks up from the event target so nested scrollers keep their behavior.
+  // <body> is included because pages that pin the root height make it the
+  // scroll container.
+  function hasScrollableAncestor(target, horizontal) {
+    let node = target;
+    while (node && node !== document.documentElement) {
+      if (canScroll(node, horizontal)) return true;
+      node = node.parentElement;
+    }
+    return false;
+  }
+
+  function rootCanScroll(horizontal) {
+    const scroller = document.scrollingElement || document.documentElement;
+    if (!scroller) return false;
+    // Tolerate a pixel of rounding so subpixel layouts do not look scrollable.
+    return horizontal ? scroller.scrollWidth > window.innerWidth + 1
+                      : scroller.scrollHeight > window.innerHeight + 1;
+  }
+
+  window.addEventListener('keydown', function(event) {
+    if (!SCROLL_KEYS.has(event.key)) return;
+    if (event.defaultPrevented) return;
+    // Alt and Meta turn arrows into browser history navigation, and Ctrl is
+    // reserved for shortcuts, so none of them are scroll intent.
+    if (event.altKey || event.metaKey || event.ctrlKey) return;
+
+    const target = event.target;
+    if (isTextEntryTarget(target)) return;
+
+    // Anything that can still absorb the scroll gets to keep it.
+    const horizontal = HORIZONTAL_KEYS.has(event.key);
+    if (rootCanScroll(horizontal)) return;
+    if (hasScrollableAncestor(target, horizontal)) return;
+
+    event.preventDefault();
+  }, {capture: true, passive: false});
+})();</script><script data-bard-client-injected="true">(function() {
+  // Ensure this script is executed only once
+  if (window.firebaseAuthBridgeScriptLoaded) {
+    return;
+  }
+  window.firebaseAuthBridgeScriptLoaded = true;
+
+  let nextTokenPromiseId = 0;
+
+  // Stores { resolve, reject } for ongoing token requests
+  const pendingTokenPromises = {};
+
+  // Listen for messages from the Host Application
+  window.addEventListener('message', function(event) {
+
+    const messageData = event.data;
+
+  if (messageData && messageData.type === 'RESOLVE_NEW_FIREBASE_TOKEN') {
+      const { success, token, error, promiseId } = messageData ?? {};
+      if (pendingTokenPromises[promiseId]) {
+        if (success) {
+          pendingTokenPromises[promiseId].resolve(token);
+        } else {
+          pendingTokenPromises[promiseId].reject(new Error(error || 'Token refresh failed from host.'));
+        }
+        delete pendingTokenPromises[promiseId];
+      }
+    }
+  });
+
+  // Expose a function for the Generated App to request a new Firebase token
+  window.requestNewFirebaseToken = function() {
+    const currentPromiseId = nextTokenPromiseId++;
+    const promise = new Promise((resolve, reject) => {
+      pendingTokenPromises[currentPromiseId] = { resolve, reject };
+    });
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({
+        type: 'REQUEST_NEW_FIREBASE_TOKEN',
+        promiseId: currentPromiseId
+      }, '*');
+    } else {
+      pendingTokenPromises[currentPromiseId].reject(new Error('No parent window to request token from.'));
+      delete pendingTokenPromises[currentPromiseId];
+    }
+    return promise;
+  };
+})();</script><script data-bard-client-injected="true">
+let realOriginalGetUserMedia = null;
+if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+  realOriginalGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+}
+
+(function() {
+  if (navigator.mediaDevices && navigator.mediaDevices.__proto__) {
+    try {
+      Object.defineProperty(navigator.mediaDevices.__proto__, 'getUserMedia', {
+        get: function() {
+          return undefined; // Or throw an error
+        },
+        configurable: false
+      });
+    } catch (error) {
+      console.error("Error defining prototype getter:", error);
+    }
+  }
+})();
+
+(function() {
+  const pendingMediaResolvers = {};
+  let nextMediaPromiseId = 0;
+
+  function requestMediaPermissions(constraints) {
+    const mediaPromiseId = nextMediaPromiseId++;
+    const promise = new Promise((resolve, reject) => {
+      pendingMediaResolvers[mediaPromiseId] = (granted) => {
+        delete pendingMediaResolvers[mediaPromiseId];
+        resolve(granted);
+      };
+    });
+
+    window.parent.postMessage({
+      type: 'requestMediaPermission',
+      constraints: constraints,
+      promiseId: mediaPromiseId,
+    }, '*');
+
+    return promise;
+  }
+
+  let originalGetUserMedia = realOriginalGetUserMedia;
+
+  function interceptGetUserMedia() {
+    if (navigator.mediaDevices) {
+      Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+        value: function(constraints) {
+          return requestMediaPermissions(constraints).then((granted) => {
+            if (granted) {
+              if (originalGetUserMedia) {
+                return originalGetUserMedia(constraints);
+              } else {
+                throw new Error("Original getUserMedia not available.");
+              }
+            } else {
+              throw new DOMException('Permission denied', 'NotAllowedError');
+            }
+          });
+        },
+        writable: false,
+        configurable: false
+      });
+    }
+  }
+
+  interceptGetUserMedia();
+
+  const observer = new MutationObserver(function(mutationsList, observer) {
+    for (const mutation of mutationsList) {
+      if (mutation.type === 'reconfigured' && mutation.name === 'getUserMedia' && mutation.object === navigator.mediaDevices) {
+        interceptGetUserMedia();
+      } else if (mutation.type === 'attributes' && mutation.attributeName === 'getUserMedia' && mutation.target === navigator.mediaDevices) {
+        interceptGetUserMedia();
+      } else if (mutation.type === 'childList' && mutation.addedNodes) {
+        mutation.addedNodes.forEach(node => {
+          if (node === navigator.mediaDevices) {
+            interceptGetUserMedia();
+          }
+        });
+      }
+    }
+  });
+
+  function interceptSpeechRecognition() {
+    if (!window.SpeechRecognition && !window.webkitSpeechRecognition) {
+      return;
+    }
+
+    const OriginalSpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    const SpeechRecognitionWrapper = function(...args) {
+      const recognizer = new OriginalSpeechRecognition(...args);
+      const originalStart = recognizer.start.bind(recognizer);
+
+      recognizer.start = function() {
+        requestMediaPermissions({ audio: true }).then(granted => {
+          if (granted) {
+            originalStart();
+          } else {
+            const errorEvent = new SpeechRecognitionErrorEvent('error');
+            errorEvent.error = 'not-allowed'; // This is the standard error for permission denial.
+            recognizer.dispatchEvent(errorEvent);
+          }
+        });
+      };
+
+      return recognizer;
+    };
+
+    SpeechRecognitionWrapper.prototype = OriginalSpeechRecognition.prototype;
+    SpeechRecognitionWrapper.prototype.constructor = SpeechRecognitionWrapper;
+
+    if (window.SpeechRecognition) {
+      window.SpeechRecognition = SpeechRecognitionWrapper;
+    }
+    if (window.webkitSpeechRecognition) {
+      window.webkitSpeechRecognition = SpeechRecognitionWrapper;
+    }
+  }
+
+  interceptSpeechRecognition();
+
+  window.addEventListener('message', function(event) {
+    if (event.data) {
+      if (event.data.type === 'resolveMediaPermission') {
+        const { promiseId, granted } = event.data;
+        if (pendingMediaResolvers[promiseId]) {
+          pendingMediaResolvers[promiseId](granted);
+        }
+      }
+    }
+  });
+
+})();</script><script ws-interception-config="{&quot;parentOrigin&quot;:&quot;https://gemini.google.com&quot;,&quot;proxiedDomains&quot;:[]}" data-bard-client-injected="true">(function(){'use strict';var u=typeof Object.defineProperties=="function"?Object.defineProperty:function(b,d,e){if(b==Array.prototype||b==Object.prototype)return b;b[d]=e.value;return b};function v(b){b=["object"==typeof globalThis&&globalThis,b,"object"==typeof window&&window,"object"==typeof self&&self,"object"==typeof global&&global];for(var d=0;d<b.length;++d){var e=b[d];if(e&&e.Math==Math)return e}throw Error("Cannot find global object");}var w=v(this);
+function y(b,d){if(d)a:{var e=w;b=b.split(".");for(var h=0;h<b.length-1;h++){var k=b[h];if(!(k in e))break a;e=e[k]}b=b[b.length-1];h=e[b];d=d(h);d!=h&&d!=null&&u(e,b,{configurable:!0,writable:!0,value:d})}}function z(b){function d(h){return b.next(h)}function e(h){return b.throw(h)}return new Promise(function(h,k){function m(n){n.done?h(n.value):Promise.resolve(n.value).then(d,e).then(m,k)}m(b.next())})}y("globalThis",function(b){return b||w});/*
+
+ Copyright The Closure Library Authors.
+ SPDX-License-Identifier: Apache-2.0
+*/
+function A(b,d){function e(){}e.prototype=d.prototype;b.i=d.prototype;b.prototype=new e;b.prototype.constructor=b;b.h=function(h,k,m){for(var n=Array(arguments.length-2),p=2;p<arguments.length;p++)n[p-2]=arguments[p];return d.prototype[k].apply(h,n)}};function B(b,d,e="*"){function h(a){if(typeof a==="string")return F.encode(a).buffer;if(a instanceof ArrayBuffer)return a.slice(0);if(ArrayBuffer.isView(a))return a.buffer.slice(a.byteOffset,a.byteOffset+a.byteLength);throw Error("Invalid data type");}function k(a){a=h(a);var f={type:"send",data:new Uint8Array(a)},g;(g=r)==null||g.postMessage(f,[a])}function m(){if(!r)throw Error("Data port not captured yet.");r.onmessage=a=>{if(a.data.type==="message"){a=new MessageEvent("message",{data:G.decode(a.data.data)});
+let f;(f=c.onmessage)==null||f.call(c,a);c.dispatchEvent(a)}}}function n(){if(!t)throw Error("Control port not captured yet.");t.onmessage=a=>{switch(a.data.type){case "open":l=1;var f=new Event("open"),g;(g=c.onopen)==null||g.call(c,f);c.dispatchEvent(f);q.forEach(H=>{k(H)});q=[];break;case "close":g=a.data;l=3;g=new CloseEvent("close",{code:g.code,reason:g.reason,wasClean:g.wasClean});(f=c.onclose)==null||f.call(c,g);c.dispatchEvent(g);break;case "error":l=3;f=new Event("error");let x;(x=c.onerror)==
+null||x.call(c,f);c.dispatchEvent(f)}}}function p(a){return z(function*(){var f=new MessageChannel;t=f.port1;var g=new MessageChannel;r=g.port1;n();m();window.parent.postMessage({type:"websocket_open",portOrdering:["control","data"],url:b,protocols:a||[],connectionId:I},e,[f.port2,g.port2])}())}var c=Reflect.construct(EventTarget,[],new.target);c.CONNECTING=0;c.OPEN=1;c.CLOSING=2;c.CLOSED=3;c.url=b;c.binaryType="arraybuffer";c.protocol="";c.extensions="";var l=0,t=null,r=null,q=[],F=new TextEncoder,
+G=new TextDecoder;c.onopen=null;c.onmessage=null;c.onclose=null;c.onerror=null;Object.defineProperty(c,"readyState",{get:()=>l,enumerable:!0,configurable:!0});Object.defineProperty(c,"bufferedAmount",{get:()=>{var a=0;q.forEach(f=>{a+=typeof f==="string"?f.length:f.byteLength});return a},enumerable:!0,configurable:!0});var I=function(){var a;return((a=globalThis.crypto)==null?0:a.randomUUID)?globalThis.crypto.randomUUID():"xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,f=>{var g=Math.random()*
+16|0;return(f==="x"?g:g&3|8).toString(16)})}();c.send=a=>{if(l===1)a instanceof Blob?a.arrayBuffer().then(f=>{k(f)}):k(a);else if(l===0)if(typeof a==="string")q.push(a);else if(a instanceof ArrayBuffer||ArrayBuffer.isView(a))q.push(h(a));else throw Error("Sending Blob is not supported before the connection is open.");else console.debug("WebSocket send called in CLOSING or CLOSED state; ignored.")};c.close=(a=1E3,f="")=>{if(l!==2&&l!==3){l=2;a={type:"close",code:a,reason:f,wasClean:a===1E3};var g;
+(g=t)==null||g.postMessage(a)}};Promise.resolve().then(()=>p(d));return c}A(B,EventTarget);var C=document.currentScript,D=C==null?void 0:C.getAttribute("ws-interception-config");if(!D)throw Error("WebSocket Interceptor: Missing ws-interception-config attribute in the script tag.");var E=JSON.parse(D);if(!E.parentOrigin||typeof E.parentOrigin!=="string")throw Error("WebSocket Interceptor: Invalid parentOrigin in ws-interception-config");
+(function(b){var d=Object.getOwnPropertyDescriptor(window,"WebSocket");if(!d||d.writable||d.configurable)d=Object.assign(function(e,h){try{let k=(new URL(e)).hostname;if(b.proxiedDomains.some(m=>k===m||k.endsWith(`.${m}`)))return new B(e,h,b.parentOrigin)}catch(k){throw window.parent.postMessage({type:"websocket_blocked",url:e,reason:"blocked_invalid_url"},b.parentOrigin),new DOMException(`WebSocket connection to '${e}' is not allowed in Canvas.`,"SecurityError");}window.parent.postMessage({type:"websocket_blocked",
+url:e,reason:"blocked_domain_not_allowlisted"},b.parentOrigin);throw new DOMException(`WebSocket connection to '${e}' is not allowed in Canvas.`,"SecurityError");},{CONNECTING:0,OPEN:1,CLOSING:2,CLOSED:3}),Object.defineProperty(window,"WebSocket",{value:d,writable:!1,configurable:!1})})({proxiedDomains:E.proxiedDomains||[],parentOrigin:E.parentOrigin});}).call(this);
+</script><script data-bard-client-injected="true">((function(modelInformation) {
+  const originalFetch = window.fetch;
+  // TODO: b/421908508 - Move these out of the script and match all generative AI model calls.
+  let googleLlmBaseApiUrls = [
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.textModelName + ':streamGenerateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.textModelName + ':generateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageModelName + ':predict',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageModelName + ':predictLongRunning',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageEditModelName + ':generateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.imageTransformModelName + ':generateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.videoModelName + ':predict',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.videoModelName + ':predictLongRunning',
+    'https://generativelanguage.googleapis.com/v1beta/models/' + modelInformation.ttsModelName + ':generateContent',
+  ];
+  modelInformation.deprecatedTextModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+    );
+  });
+  modelInformation.deprecatedImageModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':predict',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':predictLongRunning',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+    );
+  });
+  modelInformation.deprecatedGenerateImageModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+    );
+  });
+  modelInformation.deprecatedImageTransformModelNames.forEach((modelName) => {
+    googleLlmBaseApiUrls.push(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/' + modelName + ':streamGenerateContent',
+    );
+  });
+
+  const pendingFetchResolvers = {};
+  let nextPromiseId = 0;
+
+  function handleStringInput(input, optionsArgument) {
+    const actualUrl = input;
+    const fetchCallArgs = [actualUrl, optionsArgument];
+    const effectiveOptions = optionsArgument || {};
+    const bodyForApiKeyCheck = effectiveOptions.body;
+    const bodyForPostMessage = effectiveOptions.body;
+    return { actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage };
+  }
+
+  function handleRequestInput(input, optionsArgument) {
+    const actualUrl = input.url;
+    const fetchCallArgs = [input, optionsArgument];
+    const effectiveOptions = { method: input.method, headers: new Headers(input.headers) };
+    let bodyForApiKeyCheck;
+    let bodyForPostMessage;
+
+    if (optionsArgument) {
+      if (optionsArgument.method) effectiveOptions.method = optionsArgument.method;
+      if (optionsArgument.headers) effectiveOptions.headers = new Headers(optionsArgument.headers);
+      if ('body' in optionsArgument) {
+        bodyForApiKeyCheck = optionsArgument.body;
+        bodyForPostMessage = optionsArgument.body;
+      } else {
+        bodyForApiKeyCheck = undefined;
+        bodyForPostMessage = input.body;
+      }
+    } else {
+      bodyForApiKeyCheck = undefined;
+      bodyForPostMessage = input.body;
+    }
+    return { actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage };
+  }
+
+  window.fetch = function(input, optionsArgument) {
+    let actualUrl;
+    let fetchCallArgs;
+    let effectiveOptions = {};
+    let bodyForApiKeyCheck;
+    let bodyForPostMessage;
+
+    if (typeof input === 'string') {
+      ({actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage} = handleStringInput(input, optionsArgument));
+    } else if (input instanceof Request) {
+      ({actualUrl, fetchCallArgs, effectiveOptions, bodyForApiKeyCheck, bodyForPostMessage} = handleRequestInput(input, optionsArgument));
+    } else {
+      return originalFetch.apply(window, [input, optionsArgument]);
+    }
+
+    effectiveOptions.method = effectiveOptions.method || 'GET';
+    if (!effectiveOptions.headers) {
+      effectiveOptions.headers = new Headers();
+    }
+
+
+    if (typeof actualUrl === 'string' && googleLlmBaseApiUrls.some((url) => actualUrl.startsWith(url))) {
+      let apiKeyIsNull = true;
+
+      const regex = new RegExp("models/([^:]+)");
+      const modelNameMatch = actualUrl.match(regex);
+      const modelName = modelNameMatch ? modelNameMatch[1] : 'unspecified';
+
+
+      try {
+        const urlObject = new URL(actualUrl);  // Use URL object for robust parsing
+        const apiKeyParam = urlObject.searchParams.get('key');
+        if (apiKeyParam) {
+          apiKeyIsNull = false;
+        }
+      } catch (e) {
+        // Continue checks even if URL parsing fails
+      }
+
+      if (apiKeyIsNull && effectiveOptions.headers) {
+        const h = new Headers(effectiveOptions.headers);
+        const apiKeyHeaderValue = h.get('X-API-Key') || h.get('x-api-key');
+        if (apiKeyHeaderValue) {
+          apiKeyIsNull = false;
+          return originalFetch.apply(window, fetchCallArgs);
+        }
+      }
+
+      if (apiKeyIsNull && effectiveOptions.method && ['POST', 'PUT', 'PATCH'].includes(effectiveOptions.method.toUpperCase()) && typeof bodyForApiKeyCheck === 'string') {
+        try {
+          const bodyData = JSON.parse(bodyForApiKeyCheck);
+          if (bodyData && bodyData.apiKey) {
+            apiKeyIsNull = false;
+            return originalFetch.apply(window, fetchCallArgs);
+          }
+        } catch (e) {
+          // Ignore JSON parsing errors
+        }
+      }
+
+      if(apiKeyIsNull) {
+        const promiseId = nextPromiseId++;
+        const promise = new Promise((resolve) => {
+          pendingFetchResolvers[promiseId] = (resolvedResponse) => {
+            delete pendingFetchResolvers[promiseId];
+            resolve(resolvedResponse);
+          };
+        });
+
+        let serializedBodyForPostMessage;
+        if (typeof bodyForPostMessage === 'string' || bodyForPostMessage == null) {
+            serializedBodyForPostMessage = bodyForPostMessage;
+        } else if (bodyForPostMessage instanceof ReadableStream) {
+            serializedBodyForPostMessage = null;
+        } else {
+            try {
+                serializedBodyForPostMessage = JSON.stringify(bodyForPostMessage);
+            } catch (e) {
+                serializedBodyForPostMessage = null;
+            }
+        }
+
+        const messageOptions = {
+            method: effectiveOptions.method,
+            headers: Object.fromEntries(new Headers(effectiveOptions.headers).entries()),
+            body: serializedBodyForPostMessage
+        };
+
+        window.parent.postMessage({
+          type: 'requestFetch',
+          url: actualUrl,
+          modelName: modelName,
+          options: messageOptions,
+          promiseId: promiseId,
+        }, '*');
+
+        return promise;
+      }
+      return originalFetch.apply(window, fetchCallArgs);
+    }
+    return originalFetch.apply(window, fetchCallArgs);
+  };
+
+  window.addEventListener('message', function(event) {
+    if (event.data && event.data.type === 'resolveFetch') {
+      const { promiseId, response } = event.data;
+      if (pendingFetchResolvers[promiseId]) {
+        try {
+          const reconstructedResponse = new Response(response.body, {
+            status: response.status,
+            statusText: response.statusText,
+            headers: new Headers(response.headers),
+          });
+          pendingFetchResolvers[promiseId](reconstructedResponse);
+        } catch (error) {
+          pendingFetchResolvers[promiseId](new Response(null, { status: 500, statusText: "Interceptor Response Reconstruction Error" }));
+        }
+      }
+    }
+  });
+
+}))({"textModelName":"gemini-3-flash-preview","imageModelName":"imagen-4.0-generate-001","imageEditModelName":"gemini-3.1-flash-image","imageTransformModelName":"gemini-3-pro-image","videoModelName":"veo-2.0-generate-001","ttsModelName":"gemini-2.5-flash-preview-tts","deprecatedTextModelNames":["gemini-2.0-flash","gemini-2.5-flash","gemini-2.5-flash-preview-04-17","gemini-2.5-flash-preview-05-20","gemini-2.5-flash-preview-09-2025"],"deprecatedImageModelNames":["imagen-3.0-generate-001","imagen-3.0-generate-002"],"deprecatedGenerateImageModelNames":["gemini-2.5-flash-image-preview","gemini-2.5-flash-image","gemini-3.1-flash-image-preview"],"deprecatedImageTransformModelNames":["gemini-3-pro-image-preview-11-2025"]})</script><script data-bard-client-injected="true">(function() {
+  const OVERLAY_SELECTOR =
+    'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="combobox"]';
+
+  function isVisibleOverlay(element) {
+    if (element.closest('[hidden], [aria-hidden="true"], [inert]')) {
+      return false;
+    }
+    if (window.getComputedStyle(element).visibility === 'hidden') {
+      return false;
+    }
+    for (let cur = element; cur; cur = cur.parentElement) {
+      if (window.getComputedStyle(cur).display === 'none') {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function hasOpenOverlay() {
+    const candidates = document.querySelectorAll(OVERLAY_SELECTOR);
+    for (let i = 0; i < candidates.length; i++) {
+      if (isVisibleOverlay(candidates[i])) {
+        return true;
+      }
+    }
+    try {
+      if (document.querySelector('[popover]:popover-open')) {
+        return true;
+      }
+    } catch (e) {
+      // Ignore engines that do not support :popover-open.
+    }
+    return false;
+  }
+
+  function isNonEmptySearchInput(target) {
+    return (
+      Boolean(target) &&
+      target.tagName === 'INPUT' &&
+      typeof target.type === 'string' &&
+      target.type.toLowerCase() === 'search' &&
+      typeof target.value === 'string' &&
+      target.value.length > 0
+    );
+  }
+
+  function shouldIgnoreEscape(event) {
+    return (
+      event.key !== 'Escape' ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.isComposing ||
+      event.repeat ||
+      event.keyCode === 229 ||
+      isNonEmptySearchInput(event.target)
+    );
+  }
+
+  let shouldIgnoreCaptureState = false;
+
+  window.addEventListener(
+    'keydown',
+    function(event) {
+      if (event.key === 'Escape') {
+        shouldIgnoreCaptureState =
+          hasOpenOverlay() || isNonEmptySearchInput(event.target);
+      }
+    },
+    {capture: true},
+  );
+
+  window.addEventListener('keydown', function(event) {
+    if (
+      shouldIgnoreEscape(event) ||
+      event.defaultPrevented ||
+      shouldIgnoreCaptureState
+    ) {
+      return;
+    }
+    const wasBlockedOnCapture = shouldIgnoreCaptureState;
+    queueMicrotask(function() {
+      if (event.defaultPrevented || wasBlockedOnCapture) {
+        return;
+      }
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({'type': 'escapeKey'}, '*');
+      }
+    });
+  });
+})();</script><script data-bard-client-injected="true">(function() {
+  function normalizeSlug(str) {
+    try {
+      return str
+        .trim()
+        .toLowerCase()
+        .replace(/[^p{L}p{N}s_-]/gu, '')
+        .replace(/s+/g, '-');
+    } catch (e) {
+      return str
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9s_-]/g, '')
+        .replace(/s+/g, '-');
+    }
+  }
+
+  function findTargetElement(hash) {
+    if (!hash || hash === '#') {
+      return null;
+    }
+    const rawId = hash.startsWith('#') ? hash.slice(1) : hash;
+    let decodedId = rawId;
+    try {
+      decodedId = decodeURIComponent(rawId);
+    } catch (e) {
+      // Ignore URI malformed errors.
+    }
+
+    // 1. Direct ID match (raw and decoded).
+    let target = document.getElementById(rawId) || document.getElementById(decodedId);
+    if (target) {
+      return target;
+    }
+
+    // 2. Name attribute match (<a name="...">).
+    try {
+      if (typeof CSS !== 'undefined' && CSS.escape) {
+        target =
+          document.querySelector('[name="' + CSS.escape(rawId) + '"]') ||
+          document.querySelector('[name="' + CSS.escape(decodedId) + '"]');
+      } else {
+        const namedElements = document.getElementsByName(rawId);
+        if (namedElements && namedElements.length > 0) {
+          return namedElements[0];
+        }
+      }
+    } catch (e) {
+      // Ignore querySelector syntax errors.
+    }
+    if (target) {
+      return target;
+    }
+
+    // 3. Match heading text by slug (for Markdown TOCs where headings lack explicit IDs).
+    const targetSlug = normalizeSlug(decodedId);
+    if (targetSlug) {
+      for (const heading of document.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
+        if (normalizeSlug(heading.textContent || '') === targetSlug) {
+          return heading;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  document.addEventListener('click', function(event) {
+    const target = event.target;
+    const anchor = target && typeof target.closest === 'function' ? target.closest('a') : null;
+    if (!anchor) {
+      return;
+    }
+
+    const href = anchor.getAttribute('href');
+    if (
+      !href ||
+      href.trim().toLowerCase().startsWith('javascript:') ||
+      anchor.hasAttribute('download')
+    ) {
+      return;
+    }
+
+    // Check if the link is an in-page hash / anchor link.
+    if (href.startsWith('#')) {
+      event.preventDefault();
+      const targetElement = findTargetElement(href);
+      if (targetElement) {
+        targetElement.scrollIntoView({behavior: 'smooth', block: 'start'});
+      }
+      return;
+    }
+
+    // Check if the URL has the same origin/pathname but with a hash.
+    try {
+      const url = new URL(anchor.href, window.location.href);
+      if (
+        url.hash &&
+        url.origin === window.location.origin &&
+        url.pathname === window.location.pathname
+      ) {
+        event.preventDefault();
+        const targetElement = findTargetElement(url.hash);
+        if (targetElement) {
+          targetElement.scrollIntoView({behavior: 'smooth', block: 'start'});
+        }
+        return;
+      }
+    } catch (e) {
+      // Fall through if URL parsing fails.
+    }
+
+    // For all external or full navigation links, prevent iframe-level navigation
+    // (which breaks in AGSA WebView or sandboxed iframes) and ensure they open
+    // safely in a new tab/window.
+    if (anchor.target !== '_blank') {
+      event.preventDefault();
+      window.open(anchor.href, '_blank', 'noopener,noreferrer');
+    }
+  }, {capture: true});
+})();</script><script data-bard-client-injected="true">(function(){'use strict';function a(){window.parent.postMessage({type:"interaction"},"*")}window.addEventListener("click",a,{capture:!0,passive:!0});window.addEventListener("touchstart",a,{capture:!0,passive:!0});window.addEventListener("keydown",a,{capture:!0,passive:!0});}).call(this);
+</script><script data-bard-client-injected="true">(function() {
+  const originalConsoleLog = console.log;
+  const originalConsoleError = console.error;
+
+    /**
+   * Normalizes an error event or a promise rejection reason into a structured error object.
+   * @param {*} errorEventOrReason The error object or reason.
+   * @return {object} Structured error data { message, name, stack }.
+   */
+  function getErrorObject(errorEventOrReason) {
+    if (errorEventOrReason instanceof Error) {
+      return {
+        message: errorEventOrReason.message,
+        name: errorEventOrReason.name,
+        stack: errorEventOrReason.stack,
+      };
+    }
+    // Fallback for non-Error objects.
+    try {
+      return {
+        message: JSON.stringify(errorEventOrReason),
+        name: 'UnknownErrorType',
+        stack: null,
+      };
+    } catch (e) {
+      return {
+        message: String(errorEventOrReason),
+        name: 'UnknownErrorTypeNonStringifiable',
+        stack: null,
+      };
+    }
+  }
+
+  /**
+   * Converts an array of arguments (from log/error) into a single string.
+   * Handles Error objects specially to include their message and stack.
+   * @param {Array<*>} args - Arguments passed to console methods.
+   * @return {string} A string representation of the arguments.
+   */
+  function stringifyArgs(args) {
+    return args
+      .map((arg) => {
+        if (arg instanceof Error) {
+          const {message, stack} = arg;
+          return `Error: ${message}${stack ? ('\nStack: ' + stack) : ''}`;
+        }
+        if (typeof arg === 'object' && arg !== null) {
+          try {
+            return JSON.stringify(arg);
+          } catch (error) {
+            return '[Circular Object]';
+          }
+        } else {
+          return String(arg);
+        }
+      })
+      .join(' ');
+  }
+
+  console.log = function(...args) {
+    const logString = stringifyArgs(args);
+    window.parent.postMessage({ type: 'log', message: logString }, '*');
+    originalConsoleLog.apply(console, args);
+  };
+
+  console.error = function(...args) {
+    let errorData;
+    if (args.length > 0 && args[0] instanceof Error) {
+      const err = args[0];
+      // If the first arg is an Error, capture its details.
+      errorData = {
+        type: 'error',
+        source: 'CONSOLE_ERROR',
+        ...getErrorObject(err),
+        rawArgsString: stringifyArgs(args.slice(1)),
+        timestamp: new Date().toISOString(),
+      };
+    } else {
+      // If not an Error object, treat all args as a general error message.
+      errorData = {
+        type: 'error',
+        source: 'CONSOLE_ERROR',
+        message: stringifyArgs(args),
+        name: 'ConsoleLoggedError',
+        stack: null,
+        timestamp: new Date().toISOString(),
+      };
+    }
+    window.parent.postMessage(errorData, '*');
+    originalConsoleError.apply(console, args);
+  };
+
+  // Listen for global unhandled synchronous errors.
+  window.addEventListener('error', function(event) {
+    const errorDetails = event.error ? getErrorObject(event.error) : {
+      message: event.message,
+      name: 'GlobalError',
+      stack: null,
+      filename: event.filename,
+      lineno: event.lineno,
+      colno: event.colno,
+    };
+
+    window.parent.postMessage({
+      type: 'error',
+      source: 'global',
+      ...errorDetails,
+      message: errorDetails.message || event.message,
+      timestamp: new Date().toISOString(),
+    }, '*');
+  });
+
+  // Listen for unhandled promise rejections (asynchronous errors).
+  window.addEventListener('unhandledrejection', function(event) {
+    const errorDetails = getErrorObject(event.reason);
+
+    window.parent.postMessage({
+      type: 'error',
+      source: 'unhandledrejection',
+      ...errorDetails,
+      message: errorDetails.message || 'Unhandled Promise Rejection',
+      timestamp: new Date().toISOString(),
+    }, '*');
+  });
+
+})();</script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>NEBULA RUSH — Dual-Device 3D Sci-Fi Racing</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --bg-deep: #04060f;
+      --panel-bg: rgba(8, 14, 32, 0.82);
+      --panel-border: rgba(0, 243, 255, 0.32);
+      --neon-cyan: #00f3ff;
+      --neon-magenta: #ff2a85;
+      --neon-gold: #ffbe0b;
+      --neon-green: #00ff88;
+      --neon-red: #ff2a4b;
+      --text-main: #eef6ff;
+      --text-dim: #8aa0c4;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Segoe UI', Roboto, 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+    }
+
+    #game-canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    #game-canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* HUD Layer */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px 20px;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .hud-top-left-cluster {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .hud-bottom {
+      display: flex;
+      align-items: stretch;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* Top-Left Sci-Fi Radar Minimap */
+    .minimap-card {
+      background: rgba(5, 11, 26, 0.88);
+      border: 1px solid rgba(0, 243, 255, 0.45);
+      backdrop-filter: blur(10px);
+      border-radius: 14px;
+      padding: 8px;
+      box-shadow: 0 0 26px rgba(0, 243, 255, 0.16), inset 0 0 18px rgba(0, 243, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .minimap-header {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.62rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: var(--neon-cyan);
+      padding: 0 4px;
+    }
+
+    #minimap-canvas {
+      display: block;
+      width: 176px;
+      height: 176px;
+      border-radius: 10px;
+      background: radial-gradient(circle at center, rgba(0, 243, 255, 0.09) 0%, rgba(3, 7, 18, 0.95) 75%);
+    }
+
+    .hud-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(10px);
+      border-radius: 12px;
+      padding: 10px 16px;
+      box-shadow: 0 0 24px rgba(0, 243, 255, 0.08);
+    }
+
+    .hud-brand {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: var(--neon-cyan);
+      text-shadow: 0 0 12px rgba(0, 243, 255, 0.6);
+    }
+
+    .brand-sub {
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .hud-race-stats {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .stat-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 82px;
+    }
+
+    .stat-label {
+      font-size: 0.65rem;
+      letter-spacing: 0.14em;
+      color: var(--text-dim);
+    }
+
+    .stat-value {
+      font-size: 1.25rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+
+    .stat-divider {
+      width: 1px;
+      height: 30px;
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .neon-cyan {
+      color: var(--neon-cyan);
+      text-shadow: 0 0 10px rgba(0, 243, 255, 0.45);
+    }
+
+    .neon-gold {
+      color: var(--neon-gold);
+      text-shadow: 0 0 10px rgba(255, 190, 11, 0.45);
+    }
+
+    .hud-actions-panel {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .hud-btn-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .conn-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+    }
+
+    .conn-badge.waiting {
+      background: rgba(255, 190, 11, 0.16);
+      border: 1px solid rgba(255, 190, 11, 0.45);
+      color: var(--neon-gold);
+    }
+
+    .conn-badge.connected {
+      background: rgba(0, 255, 136, 0.18);
+      border: 1px solid rgba(0, 255, 136, 0.55);
+      color: var(--neon-green);
+    }
+
+    .conn-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 8px currentColor;
+    }
+
+    .hud-btn {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(0, 243, 255, 0.35);
+      padding: 7px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .hud-btn:hover {
+      background: rgba(0, 243, 255, 0.2);
+      border-color: var(--neon-cyan);
+    }
+
+    .hud-btn.active {
+      background: rgba(0, 243, 255, 0.28);
+      border-color: var(--neon-cyan);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(0, 243, 255, 0.35);
+    }
+
+    /* Zone Alert Banner */
+    .zone-alert {
+      align-self: center;
+      padding: 7px 22px;
+      border-radius: 999px;
+      background: rgba(0, 243, 255, 0.2);
+      border: 1px solid var(--neon-cyan);
+      color: var(--neon-cyan);
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      font-size: 0.9rem;
+      text-shadow: 0 0 12px rgba(0, 243, 255, 0.85);
+      animation: pulseGlow 0.75s infinite alternate;
+    }
+
+    @keyframes pulseGlow {
+      from {
+        transform: scale(0.98);
+        box-shadow: 0 0 10px rgba(0, 243, 255, 0.25);
+      }
+      to {
+        transform: scale(1.03);
+        box-shadow: 0 0 24px rgba(0, 243, 255, 0.65);
+      }
+    }
+
+    /* First-Person Cockpit Reticle */
+    .cockpit-reticle {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      opacity: 0.72;
+      pointer-events: none;
+    }
+
+    .reticle-wing {
+      width: 48px;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--neon-cyan));
+    }
+
+    .reticle-wing.right {
+      background: linear-gradient(270deg, transparent, var(--neon-cyan));
+    }
+
+    .reticle-center {
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--neon-cyan);
+      border-radius: 50%;
+    }
+
+    /* Bottom Gauges */
+    .hud-gauge-card {
+      width: 260px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .gauge-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .unit-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-dim);
+    }
+
+    .speed-readout {
+      font-size: 2.2rem;
+      font-weight: 800;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+      color: #ffffff;
+      text-shadow: 0 0 16px rgba(0, 243, 255, 0.4);
+      margin: 4px 0;
+    }
+
+    .bar-track {
+      width: 100%;
+      height: 9px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .nitro-track {
+      height: 13px;
+      margin: 8px 0 6px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.06s linear;
+    }
+
+    .speed-fill {
+      background: linear-gradient(90deg, #00c6ff, #00f3ff, #ffbe0b);
+    }
+
+    .nitro-fill {
+      background: linear-gradient(90deg, #0077ff, #00f3ff);
+      box-shadow: 0 0 12px rgba(0, 243, 255, 0.7);
+    }
+
+    .nitro-hint {
+      font-size: 0.65rem;
+      letter-spacing: 0.06em;
+      color: var(--text-dim);
+    }
+
+    /* Center Telemetry Mini Card */
+    .hud-telemetry-card {
+      min-width: 270px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 7px;
+    }
+
+    .telemetry-title {
+      font-size: 0.65rem;
+      letter-spacing: 0.14em;
+      color: var(--text-dim);
+      text-align: center;
+    }
+
+    .telemetry-axes {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .axis-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.66rem;
+      color: var(--text-dim);
+    }
+
+    .axis-box span {
+      width: 44px;
+    }
+
+    .axis-track {
+      position: relative;
+      flex: 1;
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+    }
+
+    .axis-thumb {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--neon-cyan);
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 8px var(--neon-cyan);
+    }
+
+    .pedal-pills {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .pedal-pill {
+      flex: 1;
+      text-align: center;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 4px 0;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-dim);
+      border: 1px solid transparent;
+    }
+
+    .pedal-pill.brake.active {
+      background: rgba(255, 42, 75, 0.35);
+      border-color: var(--neon-red);
+      color: #fff;
+    }
+
+    .pedal-pill.nitro.active {
+      background: rgba(0, 243, 255, 0.35);
+      border-color: var(--neon-cyan);
+      color: #fff;
+    }
+
+    .pedal-pill.accel.active {
+      background: rgba(255, 190, 11, 0.35);
+      border-color: var(--neon-gold);
+      color: #fff;
+    }
+
+    /* ============================================================================
+       FULLSCREEN SMARTPHONE WIRELESS CONTROLLER MODE (?mode=controller)
+       ============================================================================ */
+    body.controller-mode {
+      touch-action: none;
+      overscroll-behavior: none;
+      background: #050814;
+    }
+
+    body.controller-mode #game-canvas-container,
+    body.controller-mode #hud-layer,
+    body.controller-mode #lobby-overlay,
+    body.controller-mode #countdown-overlay,
+    body.controller-mode #pause-overlay,
+    body.controller-mode #finish-overlay {
+      display: none !important;
+    }
+
+    #smartphone-controller-app {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: #050814;
+    }
+
+    .ctrl-topbar {
+      height: 48px;
+      flex-shrink: 0;
+      background: rgba(6, 12, 28, 0.94);
+      border-bottom: 1px solid rgba(0, 243, 255, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 10px;
+      gap: 6px;
+    }
+
+    .ctrl-status-group,
+    .ctrl-telemetry-strip,
+    .ctrl-quick-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ctrl-pill {
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    .status-dot.red {
+      background: #ff2a4b;
+      box-shadow: 0 0 8px #ff2a4b;
+    }
+
+    .status-dot.green {
+      background: #00ff88;
+      box-shadow: 0 0 8px #00ff88;
+    }
+
+    .attitude-gauge {
+      position: relative;
+      width: 54px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid rgba(0, 243, 255, 0.45);
+      background: rgba(0, 243, 255, 0.08);
+      overflow: hidden;
+    }
+
+    .horizon-line {
+      position: absolute;
+      top: 50%;
+      left: -10%;
+      width: 120%;
+      height: 2px;
+      background: #00f3ff;
+      transform-origin: center;
+    }
+
+    .steer-dot {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ffbe0b;
+      transform: translate(-50%, -50%);
+    }
+
+    .numeric-mini {
+      display: flex;
+      gap: 8px;
+      font-size: 0.68rem;
+      color: #9cb3d8;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .numeric-mini strong {
+      color: #ffffff;
+    }
+
+    .ctrl-btn-action {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.1);
+      color: #ffffff;
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+
+    .ctrl-btn-action.highlight {
+      background: linear-gradient(90deg, #00b4d8, #00f3ff);
+      color: #030917;
+      border-color: #00f3ff;
+    }
+
+    .ctrl-btn-action.active-green {
+      background: rgba(0, 255, 136, 0.22);
+      border-color: #00ff88;
+      color: #00ff88;
+    }
+
+    /* Fullscreen 3-Zone Touch Surface: 25% BRAKE | 25% NITRO | 50% ACCELERATE */
+    .ctrl-touch-zones {
+      flex: 1;
+      display: flex;
+      width: 100vw;
+      height: calc(100vh - 48px);
+      touch-action: none;
+    }
+
+    .ctrl-zone {
+      position: relative;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      touch-action: none;
+      transition: filter 0.06s ease, box-shadow 0.06s ease;
+    }
+
+    .ctrl-zone-brake {
+      width: 25%;
+      background: linear-gradient(180deg, #3b0810 0%, #6b0f1c 100%);
+      border-right: 2px solid #ff2a4b;
+      color: #ffd6dc;
+    }
+
+    .ctrl-zone-brake.pressed {
+      background: linear-gradient(180deg, #9e1125 0%, #ff2a4b 100%);
+      box-shadow: inset 0 0 36px rgba(255, 255, 255, 0.45);
+      color: #ffffff;
+    }
+
+    .ctrl-zone-nitro {
+      width: 25%;
+      background: linear-gradient(180deg, #052236 0%, #093d61 100%);
+      border-right: 2px solid #00f3ff;
+      color: #ccfaff;
+    }
+
+    .ctrl-nitro-fill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(180deg, rgba(0, 243, 255, 0.35), rgba(0, 140, 255, 0.55));
+      pointer-events: none;
+      transition: height 0.08s linear;
+    }
+
+    .ctrl-zone-nitro.pressed {
+      background: linear-gradient(180deg, #0077b6 0%, #00f3ff 100%);
+      box-shadow: inset 0 0 36px rgba(255, 255, 255, 0.5);
+      color: #02101c;
+    }
+
+    .ctrl-zone-nitro.depleted {
+      opacity: 0.45;
+      filter: grayscale(0.75);
+    }
+
+    .ctrl-zone-accel {
+      width: 50%;
+      background: linear-gradient(180deg, #3d2204 0%, #7a4208 100%);
+      color: #ffedd6;
+    }
+
+    .ctrl-zone-accel.pressed {
+      background: linear-gradient(180deg, #d97706 0%, #ffbe0b 100%);
+      box-shadow: inset 0 0 42px rgba(255, 255, 255, 0.48);
+      color: #1a0d00;
+    }
+
+    .ctrl-zone-content {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      text-align: center;
+    }
+
+    .ctrl-zone-icon {
+      width: 42px;
+      height: 42px;
+    }
+
+    .ctrl-zone-label {
+      font-size: 1.1rem;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+    }
+
+    .ctrl-zone-sub {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      opacity: 0.85;
+    }
+
+    /* Calibration Modal & Portrait Warning on Smartphone */
+    .ctrl-modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background: rgba(3, 6, 16, 0.92);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .ctrl-settings-card {
+      width: 100%;
+      max-width: 660px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: #0b132b;
+      border: 1px solid rgba(0, 243, 255, 0.45);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+
+    .ctrl-settings-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .ctrl-settings-header h3 {
+      font-size: 0.92rem;
+      letter-spacing: 0.1em;
+      color: var(--neon-cyan);
+    }
+
+    .ctrl-calib-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .ctrl-diag-box {
+      background: rgba(0, 243, 255, 0.08);
+      border: 1px solid rgba(0, 243, 255, 0.25);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.74rem;
+      color: #bfefff;
+      margin-bottom: 10px;
+    }
+
+    .ctrl-sliders-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .ctrl-slider-item {
+      background: rgba(255, 255, 255, 0.04);
+      border-radius: 8px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .ctrl-slider-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      color: #b4c7e7;
+    }
+
+    .ctrl-slider-top strong {
+      color: var(--neon-cyan);
+    }
+
+    .ctrl-slider-item input[type='range'] {
+      width: 100%;
+      accent-color: var(--neon-cyan);
+      touch-action: pan-x;
+    }
+
+    .ctrl-manual-row {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .ctrl-manual-row input {
+      flex: 1;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(0, 0, 0, 0.45);
+      color: #fff;
+      font-size: 0.78rem;
+      touch-action: auto;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .rotate-card {
+      max-width: 320px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .rotate-card p {
+      font-size: 0.84rem;
+      color: #9cb3d8;
+      line-height: 1.45;
+    }
+
+    /* Modals (PC Lobby, Pause, Results) */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(3, 6, 16, 0.84);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .modal-panel {
+      background: rgba(9, 16, 36, 0.96);
+      border: 1px solid rgba(0, 243, 255, 0.38);
+      border-radius: 18px;
+      padding: 24px 28px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), 0 0 40px rgba(0, 243, 255, 0.16);
+      max-height: 94vh;
+      overflow-y: auto;
+    }
+
+    .lobby-panel {
+      max-width: 880px;
+      width: 100%;
+    }
+
+    .compact-panel {
+      max-width: 430px;
+      width: 100%;
+      text-align: center;
+    }
+
+    .lobby-header {
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    .game-logo {
+      font-size: 2.2rem;
+      font-weight: 900;
+      letter-spacing: 0.16em;
+      color: var(--neon-cyan);
+      text-shadow: 0 0 24px rgba(0, 243, 255, 0.65);
+    }
+
+    .game-tagline {
+      font-size: 0.8rem;
+      letter-spacing: 0.14em;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+
+    .lobby-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .info-card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .qr-pairing-card {
+      align-items: center;
+      text-align: center;
+    }
+
+    .qr-box {
+      width: 192px;
+      height: 192px;
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 26px rgba(0, 243, 255, 0.28);
+      margin: 4px 0 10px;
+    }
+
+    .qr-box img,
+    .qr-box canvas {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: contain;
+    }
+
+    .room-code-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    .room-code-tag {
+      font-size: 0.85rem;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+    }
+
+    .room-code-tag strong {
+      font-size: 1.25rem;
+      color: var(--neon-gold);
+      margin-left: 6px;
+      letter-spacing: 0.14em;
+    }
+
+    .lobby-status-pill {
+      margin-top: 8px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+    }
+
+    .lobby-status-pill.waiting {
+      background: rgba(255, 190, 11, 0.16);
+      border: 1px solid rgba(255, 190, 11, 0.45);
+      color: var(--neon-gold);
+    }
+
+    .lobby-status-pill.connected {
+      background: rgba(0, 255, 136, 0.18);
+      border: 1px solid rgba(0, 255, 136, 0.55);
+      color: var(--neon-green);
+    }
+
+    .qr-url-row {
+      width: 100%;
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .qr-url-row input {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #cfe4ff;
+      padding: 6px 9px;
+      border-radius: 8px;
+      font-size: 0.7rem;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .qr-helper-actions {
+      width: 100%;
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .qr-helper-actions button {
+      flex: 1;
+    }
+
+    .qr-note {
+      margin-top: 8px;
+      font-size: 0.72rem;
+      line-height: 1.45;
+      color: var(--text-dim);
+    }
+
+    .qr-host-warning {
+      width: 100%;
+      margin-bottom: 8px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(255, 190, 11, 0.14);
+      border: 1px solid rgba(255, 190, 11, 0.55);
+      color: #ffe082;
+      font-size: 0.72rem;
+      line-height: 1.45;
+      text-align: left;
+    }
+
+    .qr-host-warning strong {
+      color: #ffffff;
+    }
+
+    /* On-screen Touch Steering Pads */
+    .ctrl-steer-pads {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      z-index: 30;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .ctrl-steer-btn {
+      pointer-events: auto;
+      width: 112px;
+      height: 68px;
+      border-radius: 14px;
+      background: rgba(8, 18, 42, 0.86);
+      border: 2px solid rgba(0, 243, 255, 0.65);
+      color: #00f3ff;
+      font-size: 0.95rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+      touch-action: none;
+    }
+
+    .ctrl-steer-btn.pressed {
+      background: rgba(0, 243, 255, 0.42);
+      color: #ffffff;
+      transform: scale(0.96);
+    }
+
+    .section-tag {
+      font-size: 0.76rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: var(--neon-cyan);
+      margin-bottom: 10px;
+    }
+
+    .control-guide {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      color: #d6e4ff;
+    }
+
+    .control-guide strong {
+      color: var(--neon-cyan);
+    }
+
+    .control-guide code {
+      background: rgba(0, 243, 255, 0.14);
+      color: var(--neon-cyan);
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 0.78rem;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 13px 18px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(90deg, #00b4d8, #00f3ff);
+      color: #030917;
+      font-size: 0.95rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(0, 243, 255, 0.4);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 28px rgba(0, 243, 255, 0.7);
+    }
+
+    .btn-secondary {
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: var(--text-main);
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .countdown-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .countdown-text {
+      font-size: 5.5rem;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      color: var(--neon-cyan);
+      text-shadow: 0 0 40px rgba(0, 243, 255, 0.9);
+    }
+
+    .modal-sub {
+      color: var(--text-dim);
+      font-size: 0.84rem;
+      margin: 8px 0 18px;
+    }
+
+    .modal-actions-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .finish-badge {
+      font-size: 0.74rem;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      color: var(--neon-green);
+      margin-bottom: 6px;
+    }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .result-item {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .result-item span {
+      font-size: 0.66rem;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+    }
+
+    .result-item strong {
+      font-size: 1.2rem;
+    }
+
+    @media (max-width: 860px) {
+      .lobby-grid {
+        grid-template-columns: 1fr;
+      }
+      .hud-telemetry-card,
+      .hud-brand {
+        display: none;
+      }
+      #minimap-canvas {
+        width: 132px;
+        height: 132px;
+      }
+      .hud-gauge-card {
+        width: 48%;
+        padding: 8px 12px;
+      }
+      .speed-readout {
+        font-size: 1.65rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Fullscreen 3D Three.js Viewport (PC Display Mode) -->
+  <div id="game-canvas-container"></div>
+
+  <!-- Heads-Up Display (HUD) -->
+  <div id="hud-layer">
+    <header class="hud-top">
+      <!-- Top-Left Cluster: Sci-Fi Radar Minimap + Circuit Title -->
+      <div class="hud-top-left-cluster">
+        <div class="minimap-card">
+          <div class="minimap-header">
+            <span>ORBITAL RADAR</span>
+            <span id="minimap-sector">SEC-01</span>
+          </div>
+          <canvas id="minimap-canvas" width="220" height="220"></canvas>
+        </div>
+
+        <div class="hud-card hud-brand">
+          <div class="brand-title">NEBULA RUSH</div>
+          <div class="brand-sub">DUAL-DEVICE CIRCUIT</div>
+        </div>
+      </div>
+
+      <!-- Center: Lap & Race Timers -->
+      <div class="hud-card hud-race-stats">
+        <div class="stat-block">
+          <span class="stat-label">LAP 圈數</span>
+          <span id="hud-lap" class="stat-value neon-cyan">1 / 3</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-block">
+          <span class="stat-label">TIME 時間</span>
+          <span id="hud-timer" class="stat-value">--:--.--</span>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-block">
+          <span class="stat-label">BEST 最佳單圈</span>
+          <span id="hud-best-lap" class="stat-value neon-gold">--:--.--</span>
+        </div>
+      </div>
+
+      <!-- Right: Controller Connection Status & Quick Controls -->
+      <div class="hud-card hud-actions-panel">
+        <div id="hud-conn-badge" class="conn-badge waiting">
+          <span class="conn-dot"></span>
+          <span id="hud-conn-text">等待手機連線</span>
+          <span id="hud-latency">--ms</span>
+        </div>
+        <div class="hud-btn-row">
+          <button id="btn-hud-qr" class="hud-btn" type="button">QR 配對</button>
+          <button id="btn-hud-camera" class="hud-btn" type="button">3RD PERSON [C]</button>
+          <button id="btn-hud-sound" class="hud-btn active" type="button">SFX ON</button>
+          <button id="btn-hud-pause" class="hud-btn" type="button">PAUSE [ESC]</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Dynamic Track Zone Alert Banner -->
+    <div id="hud-zone-alert" class="zone-alert hidden">BOOST TUNNEL!</div>
+
+    <!-- First-Person Cockpit Reticle -->
+    <div id="cockpit-reticle" class="cockpit-reticle hidden">
+      <div class="reticle-wing left"></div>
+      <div class="reticle-center"></div>
+      <div class="reticle-wing right"></div>
+    </div>
+
+    <!-- Bottom Telemetry & Gauges -->
+    <footer id="hud-bottom" class="hud-bottom">
+      <div class="hud-card hud-gauge-card">
+        <div class="gauge-header">
+          <span class="stat-label">VELOCITY 速度</span>
+          <span class="unit-label">KM/H</span>
+        </div>
+        <div id="hud-speed" class="speed-readout">0</div>
+        <div class="bar-track">
+          <div id="hud-speed-bar" class="bar-fill speed-fill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="hud-card hud-telemetry-card">
+        <div class="telemetry-title">LIVE FLIGHT TELEMETRY 飛行遙測</div>
+        <div class="telemetry-axes">
+          <div class="axis-box">
+            <span>STEER</span>
+            <div class="axis-track">
+              <div id="tel-steer-indicator" class="axis-thumb" style="left: 50%;"></div>
+            </div>
+          </div>
+          <div class="axis-box">
+            <span>PITCH</span>
+            <div class="axis-track">
+              <div id="tel-pitch-indicator" class="axis-thumb" style="left: 50%;"></div>
+            </div>
+          </div>
+        </div>
+        <div class="pedal-pills">
+          <span id="tel-brake" class="pedal-pill brake">BRAKE</span>
+          <span id="tel-nitro" class="pedal-pill nitro">NITRO</span>
+          <span id="tel-throttle" class="pedal-pill accel">ACCEL</span>
+        </div>
+      </div>
+
+      <div class="hud-card hud-gauge-card">
+        <div class="gauge-header">
+          <span class="stat-label">NITRO PLASMA 氮氣</span>
+          <span id="hud-nitro-value" class="unit-label neon-cyan">100%</span>
+        </div>
+        <div class="bar-track nitro-track">
+          <div id="hud-nitro-bar" class="bar-fill nitro-fill" style="width: 100%"></div>
+        </div>
+        <div class="nitro-hint">HOLD SHIFT / NITRO ZONE TO BOOST</div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Start Lobby & QR Code Smartphone Pairing Modal (PC Display Mode) -->
+  <div id="lobby-overlay" class="modal-overlay">
+    <div class="modal-panel lobby-panel">
+      <div class="lobby-header">
+        <h1 class="game-logo">NEBULA RUSH</h1>
+        <p class="game-tagline">DUAL-DEVICE 3D SCI-FI RACING • 電腦大螢幕＋手機體感方向盤</p>
+      </div>
+
+      <div class="lobby-grid">
+        <!-- Left: QR Code Pairing Card -->
+        <div class="info-card qr-pairing-card">
+          <div class="section-tag">1. 掃描 QR CODE 將手機變成無線操縱板</div>
+          <div id="qr-host-warning" class="qr-host-warning">💡 <strong>目前位於預覽/本機環境：</strong>手機直接掃描暫時無法連入預覽沙盒。請點擊下方「<strong>⬇ 匯出 HTML 檔</strong>」並上傳至 <strong>GitHub Pages</strong>，開啟公開網址後手機即可跨網路掃描連線（本機可先按「本機開啟操縱板測試」體驗）。</div>
+          <div id="qrcode-container" class="qr-box" title="https://username.github.io/nebula-rush/?mode=controller&amp;room=4GX5N6"></div>
+          <div class="room-code-bar">
+            <div class="room-code-tag">
+              房間代碼:<strong id="lobby-room-code">4GX5N6</strong>
+            </div>
+            <button id="btn-refresh-room" class="hud-btn" type="button" title="產生新的房間代碼並更新 QR Code">
+              🔄 一鍵更新房間與 QR
+            </button>
+          </div>
+          <div id="lobby-conn-status" class="lobby-status-pill waiting">
+            等待手機掃描連線中...
+          </div>
+
+          <div class="qr-url-row">
+            <input id="qr-target-url" type="text" title="可手動修改網址以重新產生 QR Code">
+            <button id="btn-regen-qr" class="hud-btn" type="button">套用網址</button>
+          </div>
+          <div class="qr-helper-actions">
+            <button id="btn-copy-qr-url" class="btn-secondary" type="button">複製控制器網址</button>
+            <button id="btn-open-ctrl-tab" class="btn-secondary" type="button">本機開啟操縱板測試</button>
+            <button id="btn-export-html" class="btn-secondary" type="button">⬇ 匯出 HTML 檔</button>
+          </div>
+          <p id="qr-protocol-note" class="qr-note">
+            支援<strong>跨網路連線</strong>（手機使用 4G/5G 行動網路或不同 Wi-Fi 皆可），直接用手機相機掃描上方 QR Code 即可連線操控！
+          </p>
+        </div>
+
+        <!-- Right: Controls & Launch -->
+        <div class="info-card" style="justify-content: space-between;">
+          <div>
+            <div class="section-tag">2. 操作說明與賽道特色</div>
+            <ul class="control-guide">
+              <li><strong>手機操縱板：</strong>左右傾斜控制轉向、前後傾斜控制俯仰；螢幕左 25% 煞車、中 25% 氮氣、右 50% 加速。</li>
+              <li><strong>電腦鍵盤備援：</strong><code>W/↑</code> 加速、<code>S/↓</code> 煞車、<code>Shift</code> 氮氣、<code>A/D</code> 或 <code>←/→</code> 轉向、<code>Q/E</code> 俯仰。</li>
+              <li><strong>視角與功能鍵：</strong><code>C</code> 切換第一／第三人稱視角、<code>R</code> 重置回賽道、<code>ESC</code> 暫停。</li>
+              <li><strong>左上角小地圖：</strong>即時顯示 3D 環形主賽道、藍色加速隧道、金色跳台與紫紅色高架捷徑橋。</li>
+            </ul>
+          </div>
+
+          <div style="margin-top: 16px;">
+            <button id="btn-start-race" class="btn-primary" type="button">
+              START RACE 開始比賽 [ENTER]
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Countdown Overlay -->
+  <div id="countdown-overlay" class="countdown-overlay hidden">
+    <div id="countdown-text" class="countdown-text">3</div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-overlay" class="modal-overlay hidden">
+    <div class="modal-panel compact-panel">
+      <h2>SYSTEM PAUSED 遊戲暫停</h2>
+      <p class="modal-sub">反重力推進器已進入待機狀態</p>
+      <div class="modal-actions-col">
+        <button id="btn-resume" class="btn-primary" type="button">RESUME 繼續比賽 [ESC]</button>
+        <button id="btn-toggle-cam-pause" class="btn-secondary" type="button">SWITCH CAMERA 切換視角 [C]</button>
+        <button id="btn-respawn-pause" class="btn-secondary" type="button">RESPAWN ON TRACK 重置回賽道 [R]</button>
+        <button id="btn-restart-pause" class="btn-secondary" type="button">RESTART RACE 重新開始</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Finish Results Overlay -->
+  <div id="finish-overlay" class="modal-overlay hidden">
+    <div class="modal-panel compact-panel">
+      <div class="finish-badge">CIRCUIT COMPLETE 完賽</div>
+      <h2>RACE RESULTS 比賽成績</h2>
+      <div class="results-grid">
+        <div class="result-item">
+          <span>TOTAL TIME 總時間</span>
+          <strong id="res-total-time">00:00.00</strong>
+        </div>
+        <div class="result-item">
+          <span>BEST LAP 最佳單圈</span>
+          <strong id="res-best-lap">00:00.00</strong>
+        </div>
+        <div class="result-item">
+          <span>TOP SPEED 最高時速</span>
+          <strong id="res-top-speed">0 KM/H</strong>
+        </div>
+        <div class="result-item">
+          <span>PILOT RANK 駕駛評級</span>
+          <strong id="res-rating" class="neon-gold">S</strong>
+        </div>
+      </div>
+      <div class="modal-actions-col">
+        <button id="btn-race-again" class="btn-primary" type="button">RACE AGAIN 再玩一次</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================================
+       FULLSCREEN SMARTPHONE WIRELESS CONTROLLER UI (Shown only when ?mode=controller)
+       ============================================================================ -->
+  <div id="smartphone-controller-app" class="hidden">
+    <!-- Portrait Warning Overlay -->
+    <div id="ctrl-rotate-overlay" class="ctrl-modal-overlay hidden">
+      <div class="rotate-card">
+        <div style="font-size: 3rem;">📱↻</div>
+        <h2>請將手機橫放</h2>
+        <p>請將手機橫向握持（如同賽車方向盤），以獲得最佳的左右傾斜轉向與三區多點觸控體驗。</p>
+        <button id="btn-ctrl-dismiss-rotate" class="ctrl-btn-action highlight" type="button">繼續使用</button>
+      </div>
+    </div>
+
+    <!-- Top Telemetry & Calibration Bar -->
+    <header class="ctrl-topbar">
+      <div class="ctrl-status-group">
+        <span id="ctrl-room-pill" class="ctrl-pill">ROOM: ----</span>
+        <span class="ctrl-pill">
+          <span id="ctrl-conn-dot" class="status-dot red"></span>
+          <span id="ctrl-conn-label">連線中...</span>
+          <span id="ctrl-ping-label">--ms</span>
+        </span>
+      </div>
+
+      <div class="ctrl-telemetry-strip">
+        <div class="attitude-gauge">
+          <div id="ctrl-horizon-line" class="horizon-line"></div>
+          <div id="ctrl-steer-dot" class="steer-dot"></div>
+        </div>
+        <div class="numeric-mini">
+          <span>SPD <strong id="ctrl-speed-val">0</strong></span>
+          <span>STR <strong id="ctrl-steer-val">0%</strong></span>
+          <span>PCH <strong id="ctrl-pitch-val">0%</strong></span>
+        </div>
+      </div>
+
+      <div class="ctrl-quick-actions">
+        <button id="btn-ctrl-enable-gyro" class="ctrl-btn-action highlight" type="button">啟用陀螺儀</button>
+        <button id="btn-ctrl-touch-steer" class="ctrl-btn-action active-green" type="button">觸控方向鍵:開</button>
+        <button id="btn-ctrl-zero-tilt" class="ctrl-btn-action" type="button">水平歸零</button>
+        <button id="btn-ctrl-start-race" class="ctrl-btn-action active-green" type="button">開始比賽</button>
+        <button id="btn-ctrl-settings" class="ctrl-btn-action" type="button">⚙</button>
+      </div>
+    </header>
+
+    <!-- On-Screen Left/Right Steering Pads -->
+    <div id="ctrl-steer-pads" class="ctrl-steer-pads">
+      <button id="ctrl-pad-left" class="ctrl-steer-btn" data-zone="steerLeft" type="button">◄ 左轉</button>
+      <button id="ctrl-pad-right" class="ctrl-steer-btn" data-zone="steerRight" type="button">右轉 ►</button>
+    </div>
+
+    <!-- Fullscreen 3-Zone Touch Surface: 25% BRAKE | 25% NITRO | 50% ACCELERATE -->
+    <main class="ctrl-touch-zones">
+      <section id="ctrl-zone-brake" class="ctrl-zone ctrl-zone-brake" data-zone="brake">
+        <div class="ctrl-zone-content">
+          <svg class="ctrl-zone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="9"></circle>
+            <rect x="8.5" y="8.5" width="7" height="7" fill="currentColor"></rect>
+          </svg>
+          <span class="ctrl-zone-label">BRAKE</span>
+          <span class="ctrl-zone-sub">煞車 (優先覆蓋)</span>
+        </div>
+      </section>
+
+      <section id="ctrl-zone-nitro" class="ctrl-zone ctrl-zone-nitro" data-zone="nitro">
+        <div id="ctrl-nitro-fill" class="ctrl-nitro-fill" style="height: 100%"></div>
+        <div class="ctrl-zone-content">
+          <svg class="ctrl-zone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+          <span class="ctrl-zone-label">NITRO</span>
+          <span id="ctrl-nitro-pct" class="ctrl-zone-sub">100%</span>
+        </div>
+      </section>
+
+      <section id="ctrl-zone-accel" class="ctrl-zone ctrl-zone-accel" data-zone="accelerate">
+        <div class="ctrl-zone-content">
+          <svg class="ctrl-zone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polyline points="17 11 12 6 7 11"></polyline>
+            <polyline points="17 18 12 13 7 18"></polyline>
+          </svg>
+          <span class="ctrl-zone-label">ACCELERATE</span>
+          <span class="ctrl-zone-sub">按住全速前進</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- Gyroscope Sensitivity & Calibration Settings Modal -->
+    <div id="ctrl-settings-modal" class="ctrl-modal-overlay hidden">
+      <div class="ctrl-settings-card">
+        <div class="ctrl-settings-header">
+          <h3>陀螺儀靈敏度與校正設定</h3>
+          <button id="btn-ctrl-close-settings" class="ctrl-btn-action highlight" type="button">完成</button>
+        </div>
+
+        <div class="ctrl-calib-row">
+          <button id="btn-modal-gyro" class="ctrl-btn-action highlight" type="button">1. 啟用陀螺儀</button>
+          <button id="btn-modal-reset-gyro" class="ctrl-btn-action" type="button">2. 重置濾波器</button>
+          <button id="btn-modal-zero" class="ctrl-btn-action" type="button">3. 校正水平基準</button>
+        </div>
+
+        <div id="ctrl-diag-msg" class="ctrl-diag-box">
+          點擊「啟用陀螺儀」以授權手機體感方向盤控制。
+        </div>
+
+        <div class="ctrl-sliders-grid">
+          <label class="ctrl-slider-item">
+            <div class="ctrl-slider-top">
+              <span>轉向與俯仰靈敏度</span>
+              <strong id="lbl-sens">1.20x</strong>
+            </div>
+            <input id="rng-sens" type="range" min="0.5" max="2.5" step="0.05" value="1.2">
+          </label>
+
+          <label class="ctrl-slider-item">
+            <div class="ctrl-slider-top">
+              <span>中心死區角度 (Dead Zone)</span>
+              <strong id="lbl-deadzone">3.0°</strong>
+            </div>
+            <input id="rng-deadzone" type="range" min="0" max="12" step="0.5" value="3.0">
+          </label>
+
+          <label class="ctrl-slider-item">
+            <div class="ctrl-slider-top">
+              <span>最大傾斜角度</span>
+              <strong id="lbl-maxtilt">35°</strong>
+            </div>
+            <input id="rng-maxtilt" type="range" min="15" max="60" step="1" value="35">
+          </label>
+
+          <label class="ctrl-slider-item">
+            <div class="ctrl-slider-top">
+              <span>防手震平滑濾波</span>
+              <strong id="lbl-smooth">0.28</strong>
+            </div>
+            <input id="rng-smooth" type="range" min="0.05" max="0.85" step="0.01" value="0.28">
+          </label>
+        </div>
+
+        <div class="ctrl-manual-row">
+          <input id="inp-manual-room" type="text" maxlength="6" placeholder="輸入 6 碼房間代碼">
+          <button id="btn-manual-connect" class="ctrl-btn-action highlight" type="button">手動連線</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    const URL_PARAMS = new URLSearchParams(window.location.search);
+    const HASH_PARAMS = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const getRouteParam = (key) => URL_PARAMS.get(key) || HASH_PARAMS.get(key);
+    const IS_CONTROLLER_MODE = getRouteParam('mode') === 'controller';
+
+    /* ============================================================================
+       1. SHARED DUAL-DEVICE WIRELESS BRIDGE (PeerJS WebRTC + Local Tab Fallback)
+       ============================================================================ */
+    function generateRoomCode() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let out = '';
+      for (let i = 0; i < 6; i++) {
+        out += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return out;
+    }
+
+    class DualDeviceLink {
+      constructor(role, roomCode) {
+        this.role = role; // 'host' | 'controller'
+        this.roomCode = String(roomCode || '').toUpperCase();
+        this.peer = null;
+        this.conn = null;
+        this.bc = null;
+        this.listeners = new Map();
+        this.isConnected = false;
+        this.webrtcAvailable = false;
+        this._storageKey = `nebula-rush-msg-${this.roomCode}`;
+
+        this._setupBroadcastChannel();
+        this._setupStorageBridge();
+        this._setupPeer();
+      }
+
+      on(event, fn) {
+        if (!this.listeners.has(event)) this.listeners.set(event, []);
+        this.listeners.get(event).push(fn);
+      }
+
+      _emit(event, data) {
+        const fns = this.listeners.get(event);
+        if (fns) fns.forEach((fn) => fn(data));
+      }
+
+      _setupBroadcastChannel() {
+        if (!('BroadcastChannel' in window)) return;
+        try {
+          this.bc = new BroadcastChannel(`nebula-rush-${this.roomCode}`);
+          this.bc.onmessage = (ev) => {
+            const msg = ev.data;
+            if (!msg || msg.sender === this.role) return;
+            if (!this.isConnected) {
+              this.isConnected = true;
+              this._emit('connected', { transport: 'local' });
+            }
+            this._handleIncoming(msg);
+          };
+        } catch (_) {
+          this.bc = null;
+        }
+      }
+
+      _setupStorageBridge() {
+        window.addEventListener('storage', (ev) => {
+          if (ev.key !== this._storageKey || !ev.newValue) return;
+          try {
+            const wrapper = JSON.parse(ev.newValue);
+            const msg = wrapper?.packet;
+            if (!msg || msg.sender === this.role) return;
+            if (!this.isConnected) {
+              this.isConnected = true;
+              this._emit('connected', { transport: 'storage' });
+            }
+            this._handleIncoming(msg);
+          } catch (_) {}
+        });
+      }
+
+      _canUseExternalWebSocket() {
+        if (typeof WebSocket === 'undefined') return false;
+        const proto = window.location.protocol;
+        const origin = window.location.origin;
+        if (proto === 'file:' || proto === 'about:' || !origin || origin === 'null') {
+          return false;
+        }
+        return true;
+      }
+
+      _setupPeer() {
+        if (typeof Peer === 'undefined') return;
+        if (!this._canUseExternalWebSocket()) {
+          this.webrtcAvailable = false;
+          this._emit('peer:status', { state: 'offline', reason: 'local-file' });
+          return;
+        }
+
+        const hostPeerId = `nebula-rush-host-${this.roomCode}`;
+        const peerOptions = {
+          debug: 0,
+          config: {
+            iceServers: [
+              { urls: 'stun:stun.l.google.com:19302' },
+              { urls: 'stun:stun1.l.google.com:19302' },
+              { urls: 'stun:stun2.l.google.com:19302' },
+              { urls: 'stun:global.stun.twilio.com:3478' },
+              {
+                urls: 'turn:openrelay.metered.ca:80',
+                username: 'openrelayproject',
+                credential: 'openrelayproject'
+              },
+              {
+                urls: 'turn:openrelay.metered.ca:443',
+                username: 'openrelayproject',
+                credential: 'openrelayproject'
+              }
+            ]
+          }
+        };
+
+        this._emit('peer:status', { state: 'connecting' });
+
+        try {
+          if (this.role === 'host') {
+            this.peer = new Peer(hostPeerId, peerOptions);
+            this.peer.on('open', () => {
+              this.webrtcAvailable = true;
+              this._emit('peer:status', { state: 'ready', roomCode: this.roomCode });
+              this._emit('peer:ready', { roomCode: this.roomCode });
+            });
+            this.peer.on('disconnected', () => {
+              this._emit('peer:status', { state: 'connecting' });
+              if (this.peer && !this.peer.destroyed) {
+                try { this.peer.reconnect(); } catch (_) {}
+              }
+            });
+            this.peer.on('error', (err) => {
+              if (err && err.type === 'unavailable-id') {
+                this._emit('peer:id-collision');
+              } else {
+                this.webrtcAvailable = false;
+                this._emit('peer:status', { state: 'error', reason: err?.type || 'network' });
+              }
+            });
+            this.peer.on('connection', (connection) => {
+              if (this.conn && this.conn.open) {
+                try { this.conn.close(); } catch (_) {}
+              }
+              this.conn = connection;
+              this._bindDataConnection(connection);
+            });
+          } else {
+            this.peer = new Peer(peerOptions);
+            this.peer.on('open', () => {
+              this.webrtcAvailable = true;
+              this._connectToHostPeer(hostPeerId);
+              if (this._retryTimer) clearInterval(this._retryTimer);
+              this._retryTimer = setInterval(() => {
+                if (!this.isConnected && this.peer && !this.peer.destroyed) {
+                  this._connectToHostPeer(hostPeerId);
+                } else if (this.isConnected) {
+                  clearInterval(this._retryTimer);
+                }
+              }, 3500);
+            });
+            this.peer.on('disconnected', () => {
+              if (this.peer && !this.peer.destroyed) {
+                try { this.peer.reconnect(); } catch (_) {}
+              }
+            });
+            this.peer.on('error', (err) => {
+              this.webrtcAvailable = false;
+              this._emit('peer:status', { state: 'error', reason: err?.type || 'network' });
+              setTimeout(() => {
+                if (!this.isConnected && this.peer && !this.peer.destroyed) {
+                  this._connectToHostPeer(hostPeerId);
+                }
+              }, 2500);
+            });
+          }
+        } catch (_) {
+          this.webrtcAvailable = false;
+          this._emit('peer:status', { state: 'error', reason: 'exception' });
+        }
+      }
+
+      _connectToHostPeer(hostPeerId) {
+        if (!this.peer || this.peer.destroyed) return;
+        if (this.conn && !this.conn.open) {
+          try { this.conn.close(); } catch (_) {}
+        }
+        try {
+          const connection = this.peer.connect(hostPeerId, {
+            reliable: true,
+            serialization: 'json'
+          });
+          this.conn = connection;
+          this._bindDataConnection(connection);
+        } catch (_) {}
+      }
+
+      _bindDataConnection(connection) {
+        connection.on('open', () => {
+          this.isConnected = true;
+          this._emit('connected', { transport: 'webrtc' });
+          this.send('hello', { ts: Date.now() });
+        });
+
+        connection.on('data', (msg) => {
+          if (!msg) return;
+          this._handleIncoming(msg);
+        });
+
+        connection.on('close', () => {
+          this.isConnected = false;
+          this._emit('disconnected', { reason: 'closed' });
+          if (this.role === 'controller') {
+            setTimeout(() => {
+              this._connectToHostPeer(`nebula-rush-host-${this.roomCode}`);
+            }, 1500);
+          }
+        });
+
+        connection.on('error', () => {
+          this.isConnected = false;
+          this._emit('disconnected', { reason: 'error' });
+        });
+      }
+
+      _handleIncoming(msg) {
+        if (msg.type === 'ping') {
+          this.send('pong', { clientTs: msg.payload?.ts || Date.now() });
+          return;
+        }
+        if (msg.type === 'pong') {
+          const rtt = Math.max(1, Math.round(Date.now() - (msg.payload?.clientTs || Date.now())));
+          this._emit('latency', rtt);
+          return;
+        }
+        this._emit(msg.type, msg.payload);
+      }
+
+      send(type, payload = {}) {
+        const packet = {
+          sender: this.role,
+          type,
+          payload
+        };
+
+        if (this.conn && this.conn.open) {
+          try {
+            this.conn.send(packet);
+          } catch (_) {}
+        }
+
+        if (this.bc) {
+          try {
+            this.bc.postMessage(packet);
+          } catch (_) {}
+        }
+
+        try {
+          localStorage.setItem(
+            this._storageKey,
+            JSON.stringify({ nonce: Math.random(), packet })
+          );
+        } catch (_) {}
+      }
+
+      ping() {
+        this.send('ping', { ts: Date.now() });
+      }
+
+      destroy() {
+        if (this._retryTimer) clearInterval(this._retryTimer);
+        try { if (this.conn) this.conn.close(); } catch (_) {}
+        try { if (this.peer) this.peer.destroy(); } catch (_) {}
+        try { if (this.bc) this.bc.close(); } catch (_) {}
+      }
+    }
+
+    /* ============================================================================
+       2. SMARTPHONE WIRELESS MOTION & MULTITOUCH CONTROLLER (?mode=controller)
+       ============================================================================ */
+    class SmartphoneControllerApp {
+      constructor() {
+        this.roomCode = (getRouteParam('room') || '').trim().toUpperCase();
+        this.activePointers = new Map();
+        this.rawButtons = {
+          brake: false,
+          nitro: false,
+          accelerate: false,
+          steerLeft: false,
+          steerRight: false
+        };
+        this.touchSteerEnabled = true;
+        this.telemetry = { speedKmh: 0, nitro: 100, raceState: 'LOBBY' };
+        this._wakeLock = null;
+
+        this.gyro = {
+          active: false,
+          needsZero: true,
+          rawBeta: 0,
+          rawGamma: 0,
+          zeroSteer: 0,
+          zeroPitch: -45,
+          sensitivity: 1.2,
+          deadZone: 3.0,
+          maxTilt: 35.0,
+          smoothing: 0.28,
+          steer: 0,
+          pitch: 0
+        };
+
+        this._cacheElements();
+        this._bindTouchZones();
+        this._bindControls();
+        this._checkPortrait();
+
+        if (this.roomCode) {
+          this._connectRoom(this.roomCode);
+        } else {
+          this.el.settingsModal.classList.remove('hidden');
+          this.el.diagMsg.textContent = '請輸入電腦畫面上的 6 碼房間代碼並點擊「手動連線」。';
+        }
+
+        setInterval(() => this._transmit(), 20);
+        setInterval(() => {
+          if (this.link) this.link.ping();
+        }, 1500);
+      }
+
+      _cacheElements() {
+        this.el = {
+          app: document.getElementById('smartphone-controller-app'),
+          rotateOverlay: document.getElementById('ctrl-rotate-overlay'),
+          btnDismissRotate: document.getElementById('btn-ctrl-dismiss-rotate'),
+          roomPill: document.getElementById('ctrl-room-pill'),
+          connDot: document.getElementById('ctrl-conn-dot'),
+          connLabel: document.getElementById('ctrl-conn-label'),
+          pingLabel: document.getElementById('ctrl-ping-label'),
+          horizonLine: document.getElementById('ctrl-horizon-line'),
+          steerDot: document.getElementById('ctrl-steer-dot'),
+          speedVal: document.getElementById('ctrl-speed-val'),
+          steerVal: document.getElementById('ctrl-steer-val'),
+          pitchVal: document.getElementById('ctrl-pitch-val'),
+          btnEnableGyro: document.getElementById('btn-ctrl-enable-gyro'),
+          btnTouchSteer: document.getElementById('btn-ctrl-touch-steer'),
+          btnZeroTilt: document.getElementById('btn-ctrl-zero-tilt'),
+          btnStartRace: document.getElementById('btn-ctrl-start-race'),
+          btnSettings: document.getElementById('btn-ctrl-settings'),
+          steerPadsWrap: document.getElementById('ctrl-steer-pads'),
+          padLeft: document.getElementById('ctrl-pad-left'),
+          padRight: document.getElementById('ctrl-pad-right'),
+          zoneBrake: document.getElementById('ctrl-zone-brake'),
+          zoneNitro: document.getElementById('ctrl-zone-nitro'),
+          nitroFill: document.getElementById('ctrl-nitro-fill'),
+          nitroPct: document.getElementById('ctrl-nitro-pct'),
+          zoneAccel: document.getElementById('ctrl-zone-accel'),
+          settingsModal: document.getElementById('ctrl-settings-modal'),
+          btnCloseSettings: document.getElementById('btn-ctrl-close-settings'),
+          btnModalGyro: document.getElementById('btn-modal-gyro'),
+          btnModalResetGyro: document.getElementById('btn-modal-reset-gyro'),
+          btnModalZero: document.getElementById('btn-modal-zero'),
+          diagMsg: document.getElementById('ctrl-diag-msg'),
+          rngSens: document.getElementById('rng-sens'),
+          lblSens: document.getElementById('lbl-sens'),
+          rngDeadzone: document.getElementById('rng-deadzone'),
+          lblDeadzone: document.getElementById('lbl-deadzone'),
+          rngMaxTilt: document.getElementById('rng-maxtilt'),
+          lblMaxTilt: document.getElementById('lbl-maxtilt'),
+          rngSmooth: document.getElementById('rng-smooth'),
+          lblSmooth: document.getElementById('lbl-smooth'),
+          inpManualRoom: document.getElementById('inp-manual-room'),
+          btnManualConnect: document.getElementById('btn-manual-connect')
+        };
+
+        document.body.classList.add('controller-mode');
+        this.el.app.classList.remove('hidden');
+      }
+
+      _connectRoom(code) {
+        this.roomCode = code.trim().toUpperCase();
+        this.el.roomPill.textContent = `ROOM: ${this.roomCode}`;
+        this.el.inpManualRoom.value = this.roomCode;
+        this.el.connLabel.textContent = '連線中...';
+        this.el.connDot.className = 'status-dot red';
+
+        if (this.link) {
+          this.link.destroy();
+        }
+
+        this.link = new DualDeviceLink('controller', this.roomCode);
+        this.link.send('hello', { ts: Date.now() });
+
+        this.link.on('connected', () => {
+          this.el.connDot.className = 'status-dot green';
+          this.el.connLabel.textContent = '已連線';
+        });
+
+        this.link.on('disconnected', () => {
+          this.el.connDot.className = 'status-dot red';
+          this.el.connLabel.textContent = '重新連線中';
+        });
+
+        this.link.on('latency', (ms) => {
+          this.el.pingLabel.textContent = `${ms}ms`;
+        });
+
+        this.link.on('telemetry', (data) => {
+          this.telemetry = { ...this.telemetry, ...data };
+          this.el.speedVal.textContent = Math.round(data.speedKmh || 0);
+          const pct = Math.max(0, Math.min(100, Math.round(data.nitro ?? 100)));
+          this.el.nitroPct.textContent = `${pct}%`;
+          this.el.nitroFill.style.height = `${pct}%`;
+          this.el.zoneNitro.classList.toggle('depleted', pct <= 1);
+
+          if (data.raceState === 'RACING' || data.raceState === 'COUNTDOWN') {
+            this.el.btnStartRace.classList.add('hidden');
+          } else {
+            this.el.btnStartRace.classList.remove('hidden');
+            this.el.btnStartRace.textContent =
+              data.raceState === 'FINISHED' ? '再玩一次' : '開始比賽';
+          }
+          this._recomputeTouches();
+        });
+      }
+
+      _bindTouchZones() {
+        const zones = [
+          this.el.zoneBrake,
+          this.el.zoneNitro,
+          this.el.zoneAccel,
+          this.el.padLeft,
+          this.el.padRight
+        ];
+
+        for (const z of zones) {
+          const name = z.dataset.zone;
+          z.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            try {
+              z.setPointerCapture(e.pointerId);
+            } catch (_) {}
+            this.activePointers.set(e.pointerId, name);
+            this._recomputeTouches();
+            this._transmit();
+          });
+
+          const release = (e) => {
+            if (this.activePointers.has(e.pointerId)) {
+              this.activePointers.delete(e.pointerId);
+              this._recomputeTouches();
+              this._transmit();
+            }
+          };
+
+          z.addEventListener('pointerup', release);
+          z.addEventListener('pointercancel', release);
+          z.addEventListener('lostpointercapture', release);
+        }
+
+        const clearAll = () => {
+          if (this.activePointers.size > 0) {
+            this.activePointers.clear();
+            this._recomputeTouches();
+            this._transmit();
+          }
+        };
+
+        window.addEventListener('blur', clearAll);
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) {
+            clearAll();
+          } else if (this.roomCode && this.link && !this.link.isConnected) {
+            this._connectRoom(this.roomCode);
+          }
+        });
+      }
+
+      _recomputeTouches() {
+        let brake = false;
+        let nitro = false;
+        let accelerate = false;
+        let steerLeft = false;
+        let steerRight = false;
+
+        for (const zoneName of this.activePointers.values()) {
+          if (zoneName === 'brake') brake = true;
+          if (zoneName === 'nitro') nitro = true;
+          if (zoneName === 'accelerate') accelerate = true;
+          if (zoneName === 'steerLeft') steerLeft = true;
+          if (zoneName === 'steerRight') steerRight = true;
+        }
+
+        this.rawButtons = { brake, nitro, accelerate, steerLeft, steerRight };
+
+        this.el.zoneBrake.classList.toggle('pressed', brake);
+        this.el.zoneNitro.classList.toggle('pressed', nitro && !brake && this.telemetry.nitro > 1);
+        this.el.zoneAccel.classList.toggle('pressed', accelerate && !brake);
+        this.el.padLeft.classList.toggle('pressed', steerLeft);
+        this.el.padRight.classList.toggle('pressed', steerRight);
+      }
+
+      _bindControls() {
+        const requestScreenWakeLock = async () => {
+          try {
+            if ('wakeLock' in navigator && !this._wakeLock) {
+              this._wakeLock = await navigator.wakeLock.request('screen');
+              this._wakeLock.addEventListener('release', () => {
+                this._wakeLock = null;
+              });
+            }
+          } catch (_) {}
+        };
+
+        document.addEventListener('pointerdown', requestScreenWakeLock, { passive: true });
+
+        const enableGyro = async () => {
+          requestScreenWakeLock();
+          try {
+            if (screen.orientation && screen.orientation.lock) {
+              screen.orientation.lock('landscape').catch(() => {});
+            }
+          } catch (_) {}
+          await this._enableGyroscope();
+        };
+
+        this.el.btnEnableGyro.addEventListener('click', enableGyro);
+        this.el.btnModalGyro.addEventListener('click', enableGyro);
+
+        this.el.btnTouchSteer.addEventListener('click', () => {
+          this.touchSteerEnabled = !this.touchSteerEnabled;
+          this.el.steerPadsWrap.classList.toggle('hidden', !this.touchSteerEnabled);
+          this.el.btnTouchSteer.textContent = this.touchSteerEnabled
+            ? '觸控方向鍵:開'
+            : '觸控方向鍵:關';
+          this.el.btnTouchSteer.classList.toggle('active-green', this.touchSteerEnabled);
+        });
+
+        const zeroGyro = () => {
+          this.gyro.needsZero = true;
+          this.gyro.steer = 0;
+          this.gyro.pitch = 0;
+          this.el.diagMsg.textContent = '已將目前手機握持角度設為水平基準 (0°, 0°)。';
+        };
+
+        this.el.btnZeroTilt.addEventListener('click', zeroGyro);
+        this.el.btnModalZero.addEventListener('click', zeroGyro);
+        this.el.btnModalResetGyro.addEventListener('click', () => {
+          zeroGyro();
+          this.el.diagMsg.textContent = '陀螺儀濾波器已重置並歸零。';
+        });
+
+        this.el.btnStartRace.addEventListener('click', () => {
+          if (this.link) {
+            this.link.send('action', {
+              name: this.telemetry.raceState === 'FINISHED' ? 'restart_race' : 'start_race'
+            });
+          }
+        });
+
+        this.el.btnSettings.addEventListener('click', () => {
+          this.el.settingsModal.classList.remove('hidden');
+        });
+
+        this.el.btnCloseSettings.addEventListener('click', () => {
+          this.el.settingsModal.classList.add('hidden');
+        });
+
+        this.el.btnDismissRotate.addEventListener('click', () => {
+          this.el.rotateOverlay.classList.add('hidden');
+        });
+
+        this.el.rngSens.addEventListener('input', (e) => {
+          this.gyro.sensitivity = parseFloat(e.target.value);
+          this.el.lblSens.textContent = `${this.gyro.sensitivity.toFixed(2)}x`;
+        });
+
+        this.el.rngDeadzone.addEventListener('input', (e) => {
+          this.gyro.deadZone = parseFloat(e.target.value);
+          this.el.lblDeadzone.textContent = `${this.gyro.deadZone.toFixed(1)}°`;
+        });
+
+        this.el.rngMaxTilt.addEventListener('input', (e) => {
+          this.gyro.maxTilt = parseFloat(e.target.value);
+          this.el.lblMaxTilt.textContent = `${Math.round(this.gyro.maxTilt)}°`;
+        });
+
+        this.el.rngSmooth.addEventListener('input', (e) => {
+          this.gyro.smoothing = parseFloat(e.target.value);
+          this.el.lblSmooth.textContent = this.gyro.smoothing.toFixed(2);
+        });
+
+        this.el.btnManualConnect.addEventListener('click', () => {
+          const code = this.el.inpManualRoom.value.trim().toUpperCase();
+          if (code.length >= 4) {
+            this._connectRoom(code);
+            this.el.settingsModal.classList.add('hidden');
+          }
+        });
+
+        window.addEventListener('resize', () => this._checkPortrait());
+        window.addEventListener('orientationchange', () => {
+          this.gyro.needsZero = true;
+          this._checkPortrait();
+        });
+      }
+
+      async _enableGyroscope() {
+        if (!('DeviceOrientationEvent' in window)) {
+          this.el.diagMsg.textContent = '此裝置或瀏覽器不支援 DeviceOrientation 感測器，請使用螢幕左右方向鍵。';
+          return;
+        }
+
+        try {
+          if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+            const res = await DeviceOrientationEvent.requestPermission();
+            if (res !== 'granted') {
+              this.el.diagMsg.textContent = '陀螺儀權限被拒絕，請至 Safari 設定開啟動作與方向存取，或使用螢幕左右方向鍵。';
+              return;
+            }
+          }
+
+          this.gyro.active = true;
+          this.gyro.needsZero = true;
+          window.removeEventListener('deviceorientation', this._boundGyroHandler);
+          this._boundGyroHandler = (ev) => this._onDeviceOrientation(ev);
+          window.addEventListener('deviceorientation', this._boundGyroHandler, true);
+
+          this.el.btnEnableGyro.textContent = '陀螺儀:開';
+          this.el.btnEnableGyro.classList.remove('highlight');
+          this.el.btnEnableGyro.classList.add('active-green');
+          this.el.diagMsg.textContent = '✓ 陀螺儀體感方向盤已啟動！左右傾斜即可控制飛船轉向。';
+        } catch (err) {
+          this.el.diagMsg.textContent = `陀螺儀啟動失敗 (${err.message})，請確認網址為 HTTPS 或使用螢幕方向鍵。`;
+        }
+      }
+
+      _getScreenRotation() {
+        let angle = 0;
+        if (screen.orientation && typeof screen.orientation.angle === 'number') {
+          angle = screen.orientation.angle;
+        } else if (typeof window.orientation === 'number') {
+          angle = window.orientation;
+        }
+        return ((angle % 360) + 360) % 360;
+      }
+
+      _onDeviceOrientation(ev) {
+        if (!this.gyro.active || ev.beta === null || ev.gamma === null) return;
+
+        const beta = ev.beta;
+        let gamma = ev.gamma;
+        if (Math.abs(beta) > 90) {
+          gamma = gamma >= 0 ? 180 - gamma : -180 - gamma;
+        }
+
+        const rot = this._getScreenRotation();
+        let steerDeg = 0;
+        let pitchDeg = 0;
+
+        if (rot === 90) {
+          steerDeg = beta;
+          pitchDeg = gamma;
+        } else if (rot === 270) {
+          steerDeg = -beta;
+          pitchDeg = -gamma;
+        } else if (rot === 180) {
+          steerDeg = -gamma;
+          pitchDeg = -beta;
+        } else {
+          steerDeg = gamma;
+          pitchDeg = beta;
+        }
+
+        if (this.gyro.needsZero) {
+          this.gyro.zeroSteer = steerDeg;
+          this.gyro.zeroPitch = pitchDeg;
+          this.gyro.needsZero = false;
+        }
+
+        const targetSteer = this._shapeAxis(steerDeg - this.gyro.zeroSteer);
+        const targetPitch = this._shapeAxis(-(pitchDeg - this.gyro.zeroPitch));
+
+        const alpha = Math.max(0.05, Math.min(0.95, this.gyro.smoothing));
+        this.gyro.steer += (targetSteer - this.gyro.steer) * alpha;
+        this.gyro.pitch += (targetPitch - this.gyro.pitch) * alpha;
+
+        if (Math.abs(this.gyro.steer) < 0.003) this.gyro.steer = 0;
+        if (Math.abs(this.gyro.pitch) < 0.003) this.gyro.pitch = 0;
+      }
+
+      _shapeAxis(deltaDeg) {
+        const absDeg = Math.abs(deltaDeg);
+        if (absDeg <= this.gyro.deadZone) return 0;
+        const range = Math.max(5, this.gyro.maxTilt - this.gyro.deadZone);
+        const norm = Math.min(1, ((absDeg - this.gyro.deadZone) / range) * this.gyro.sensitivity);
+        return Math.sign(deltaDeg) * Math.pow(norm, 1.15);
+      }
+
+      _checkPortrait() {
+        const isPortrait = window.innerHeight > window.innerWidth;
+        this.el.rotateOverlay.classList.toggle('hidden', !isPortrait);
+      }
+
+      _transmit() {
+        const brake = this.rawButtons.brake;
+        const accelerate = brake ? false : this.rawButtons.accelerate;
+        const nitro = brake || this.telemetry.nitro <= 1 ? false : this.rawButtons.nitro;
+
+        const padSteer =
+          (this.rawButtons.steerRight ? 1 : 0) - (this.rawButtons.steerLeft ? 1 : 0);
+        const steer = padSteer !== 0 ? padSteer : this.gyro.active ? this.gyro.steer : 0;
+        const pitch = this.gyro.active ? this.gyro.pitch : 0;
+
+        const payload = {
+          accelerate,
+          brake,
+          nitro,
+          steer,
+          pitch,
+          ts: Date.now()
+        };
+
+        if (this.link) {
+          this.link.send('control', payload);
+        }
+
+        const steerPct = Math.round(steer * 100);
+        const pitchPct = Math.round(pitch * 100);
+        this.el.steerVal.textContent = `${steerPct > 0 ? '+' : ''}${steerPct}%`;
+        this.el.pitchVal.textContent = `${pitchPct > 0 ? '+' : ''}${pitchPct}%`;
+        this.el.steerDot.style.left = `${50 + steer * 40}%`;
+        this.el.steerDot.style.top = `${50 - pitch * 40}%`;
+        this.el.horizonLine.style.transform = `rotate(${steer * 28}deg)`;
+      }
+    }
+
+    /* ============================================================================
+       3. PROCEDURAL WEB AUDIO SYNTHESIZER (No External Audio Assets)
+       ============================================================================ */
+    class AudioSynth {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+        this.engineOsc = null;
+        this.engineGain = null;
+        this._lastBoostSoundAt = 0;
+      }
+
+      unlock() {
+        if (!this.enabled) return;
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          this.ctx = new AudioCtx();
+          this._setupEngineLoop();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      setEnabled(val) {
+        this.enabled = val;
+        if (this.engineGain && this.ctx) {
+          this.engineGain.gain.setTargetAtTime(val ? 0.04 : 0, this.ctx.currentTime, 0.05);
+        }
+      }
+
+      _setupEngineLoop() {
+        if (!this.ctx) return;
+        this.engineOsc = this.ctx.createOscillator();
+        this.engineGain = this.ctx.createGain();
+        const filter = this.ctx.createBiquadFilter();
+
+        this.engineOsc.type = 'sawtooth';
+        this.engineOsc.frequency.value = 65;
+        filter.type = 'lowpass';
+        filter.frequency.value = 280;
+        this.engineGain.gain.value = 0;
+
+        this.engineOsc.connect(filter);
+        filter.connect(this.engineGain);
+        this.engineGain.connect(this.ctx.destination);
+        this.engineOsc.start();
+      }
+
+      updateEngine(speedRatio, isNitro, isBraking, isActive) {
+        if (!this.ctx || !this.engineOsc || !this.engineGain) return;
+        const now = this.ctx.currentTime;
+        if (!this.enabled || !isActive) {
+          this.engineGain.gain.setTargetAtTime(0, now, 0.08);
+          return;
+        }
+        const baseFreq = 58 + speedRatio * 135 + (isNitro ? 55 : 0) - (isBraking ? 18 : 0);
+        const targetGain = 0.03 + speedRatio * 0.045 + (isNitro ? 0.025 : 0);
+        this.engineOsc.frequency.setTargetAtTime(Math.max(42, baseFreq), now, 0.06);
+        this.engineGain.gain.setTargetAtTime(targetGain, now, 0.06);
+      }
+
+      playCountdown(isGo) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(isGo ? 880 : 440, now);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + (isGo ? 0.35 : 0.18));
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + (isGo ? 0.36 : 0.19));
+      }
+
+      playBoostTrigger() {
+        const ms = performance.now();
+        if (!this.enabled || !this.ctx || ms - this._lastBoostSoundAt < 650) return;
+        this._lastBoostSoundAt = ms;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.28);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.31);
+      }
+
+      playLapComplete(isFinish) {
+        if (!this.enabled || !this.ctx) return;
+        const notes = isFinish ? [523.25, 659.25, 783.99, 1046.5] : [523.25, 783.99];
+        notes.forEach((freq, idx) => {
+          const start = this.ctx.currentTime + idx * 0.09;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.11, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.25);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.26);
+        });
+      }
+    }
+
+    /* ============================================================================
+       4. TOP-LEFT SCI-FI RADAR MINIMAP RENDERER
+       ============================================================================ */
+    class MinimapRenderer {
+      constructor(canvas, sectorLabelEl, trackSystem) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.sectorLabelEl = sectorLabelEl;
+        this.track = trackSystem;
+
+        let minX = Infinity;
+        let maxX = -Infinity;
+        let minZ = Infinity;
+        let maxZ = -Infinity;
+
+        for (const s of this.track.samples) {
+          if (s.point.x < minX) minX = s.point.x;
+          if (s.point.x > maxX) maxX = s.point.x;
+          if (s.point.z < minZ) minZ = s.point.z;
+          if (s.point.z > maxZ) maxZ = s.point.z;
+        }
+
+        const pad = 26;
+        const w = this.canvas.width;
+        const h = this.canvas.height;
+        const spanX = Math.max(1, maxX - minX);
+        const spanZ = Math.max(1, maxZ - minZ);
+        this.scale = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanZ);
+        this.centerX = (minX + maxX) * 0.5;
+        this.centerZ = (minZ + maxZ) * 0.5;
+      }
+
+      _toMap(x, z) {
+        return {
+          mx: this.canvas.width * 0.5 + (x - this.centerX) * this.scale,
+          my: this.canvas.height * 0.5 + (z - this.centerZ) * this.scale
+        };
+      }
+
+      render(playerPos, heading, activeSample, isNitro) {
+        const ctx = this.ctx;
+        const w = this.canvas.width;
+        const h = this.canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        // Radar range rings & crosshairs
+        ctx.strokeStyle = 'rgba(0, 243, 255, 0.14)';
+        ctx.lineWidth = 1;
+        for (const r of [38, 72, 102]) {
+          ctx.beginPath();
+          ctx.arc(w * 0.5, h * 0.5, r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5, 8);
+        ctx.lineTo(w * 0.5, h - 8);
+        ctx.moveTo(8, h * 0.5);
+        ctx.lineTo(w - 8, h * 0.5);
+        ctx.stroke();
+
+        // Main closed track outline
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(0, 243, 255, 0.42)';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        this.track.samples.forEach((s, idx) => {
+          const { mx, my } = this._toMap(s.point.x, s.point.z);
+          if (idx === 0) ctx.moveTo(mx, my);
+          else ctx.lineTo(mx, my);
+        });
+        ctx.closePath();
+        ctx.stroke();
+
+        // Shortcut bridge (magenta)
+        ctx.strokeStyle = '#ff2a85';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        this.track.shortcutSamples.forEach((s, idx) => {
+          const { mx, my } = this._toMap(s.point.x, s.point.z);
+          if (idx === 0) ctx.moveTo(mx, my);
+          else ctx.lineTo(mx, my);
+        });
+        ctx.stroke();
+
+        // Special track zones (boost tunnels & jump ramp)
+        for (let i = 0; i < this.track.samples.length; i += 6) {
+          const s = this.track.samples[i];
+          if (s.isBoostTunnel) {
+            const { mx, my } = this._toMap(s.point.x, s.point.z);
+            ctx.fillStyle = '#00f3ff';
+            ctx.beginPath();
+            ctx.arc(mx, my, 3, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (s.isJumpRamp) {
+            const { mx, my } = this._toMap(s.point.x, s.point.z);
+            ctx.fillStyle = '#ffbe0b';
+            ctx.beginPath();
+            ctx.arc(mx, my, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // Start/Finish line marker
+        const start = this.track.samples[0];
+        const sp = this._toMap(start.point.x, start.point.z);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(sp.mx - 5, sp.my - 2, 10, 4);
+
+        // Player craft directional arrow
+        const p = this._toMap(playerPos.x, playerPos.z);
+        ctx.save();
+        ctx.translate(p.mx, p.my);
+        ctx.rotate(-heading);
+
+        ctx.fillStyle = isNitro ? '#7df9ff' : '#ffbe0b';
+        ctx.shadowColor = isNitro ? '#00f3ff' : '#ffbe0b';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(0, -8);
+        ctx.lineTo(6, 6);
+        ctx.lineTo(0, 3);
+        ctx.lineTo(-6, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        if (this.sectorLabelEl && activeSample) {
+          const sec = Math.min(4, Math.floor(activeSample.t * 4) + 1);
+          this.sectorLabelEl.textContent = `SEC-0${sec}`;
+        }
+      }
+    }
+
+    /* ============================================================================
+       5. 3D SEMI-OPEN SCI-FI TRACK & ANTI-GRAVITY PHYSICS ENGINE
+       ============================================================================ */
+    class TrackSystem {
+      constructor() {
+        this.trackWidth = 24;
+        this.samplesCount = 900;
+        this.samples = [];
+        this.shortcutSamples = [];
+        this.checkpoints = [];
+
+        this._buildMainSpline();
+        this._buildShortcutSpline();
+        this._buildCheckpoints();
+      }
+
+      _buildMainSpline() {
+        const waypoints = [
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(0, 0, -180),
+          new THREE.Vector3(65, 8, -340),
+          new THREE.Vector3(210, 18, -430),
+          new THREE.Vector3(380, 12, -390),
+          new THREE.Vector3(480, 0, -250),
+          new THREE.Vector3(460, -10, -80),
+          new THREE.Vector3(350, -6, 70),
+          new THREE.Vector3(390, 14, 230),
+          new THREE.Vector3(310, 26, 380),
+          new THREE.Vector3(140, 6, 420),
+          new THREE.Vector3(-40, 0, 360),
+          new THREE.Vector3(-140, -8, 220),
+          new THREE.Vector3(-90, -4, 110)
+        ];
+
+        this.curve = new THREE.CatmullRomCurve3(waypoints, true, 'catmullrom', 0.45);
+        const up = new THREE.Vector3(0, 1, 0);
+
+        for (let i = 0; i < this.samplesCount; i++) {
+          const t = i / this.samplesCount;
+          const point = this.curve.getPointAt(t);
+          const tangent = this.curve.getTangentAt(t).normalize();
+          const right = new THREE.Vector3().crossVectors(tangent, up).normalize();
+          const normal = new THREE.Vector3().crossVectors(right, tangent).normalize();
+
+          const isJumpRamp = t >= 0.635 && t <= 0.665;
+          const isBoostTunnel = (t >= 0.14 && t <= 0.23) || (t >= 0.78 && t <= 0.86);
+
+          const nextT = (t + 0.01) % 1;
+          const nextTangent = this.curve.getTangentAt(nextT).normalize();
+          const turnCurvature = tangent.clone().cross(nextTangent).y;
+          const bankAngle = THREE.MathUtils.clamp(-turnCurvature * 14, -0.26, 0.26);
+
+          this.samples.push({
+            index: i,
+            t,
+            point,
+            tangent,
+            right,
+            normal,
+            width: this.trackWidth,
+            bankAngle,
+            isJumpRamp,
+            isBoostTunnel,
+            isShortcut: false
+          });
+        }
+      }
+
+      _buildShortcutSpline() {
+        const startPt = this.curve.getPointAt(0.32);
+        const endPt = this.curve.getPointAt(0.54);
+        const midPt = startPt
+          .clone()
+          .lerp(endPt, 0.5)
+          .add(new THREE.Vector3(-45, 9, 0));
+
+        this.shortcutCurve = new THREE.CatmullRomCurve3(
+          [startPt, midPt, endPt],
+          false,
+          'catmullrom',
+          0.5
+        );
+
+        const up = new THREE.Vector3(0, 1, 0);
+        const count = 140;
+
+        for (let i = 0; i <= count; i++) {
+          const u = i / count;
+          const point = this.shortcutCurve.getPointAt(u);
+          const tangent = this.shortcutCurve.getTangentAt(u).normalize();
+          const right = new THREE.Vector3().crossVectors(tangent, up).normalize();
+          const normal = new THREE.Vector3().crossVectors(right, tangent).normalize();
+
+          this.shortcutSamples.push({
+            index: i,
+            t: THREE.MathUtils.lerp(0.32, 0.54, u),
+            point,
+            tangent,
+            right,
+            normal,
+            width: 11.5,
+            bankAngle: 0,
+            isJumpRamp: false,
+            isBoostTunnel: u >= 0.3 && u <= 0.7,
+            isShortcut: true
+          });
+        }
+      }
+
+      _buildCheckpoints() {
+        const fractions = [0.02, 0.18, 0.36, 0.56, 0.72, 0.9];
+        this.checkpoints = fractions.map((t, idx) => ({
+          id: idx,
+          t,
+          point: this.curve.getPointAt(t)
+        }));
+      }
+
+      projectPosition(pos) {
+        let bestSample = this.samples[0];
+        let bestDistSq = Infinity;
+
+        for (let i = 0; i < this.samples.length; i++) {
+          const dSq = pos.distanceToSquared(this.samples[i].point);
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            bestSample = this.samples[i];
+          }
+        }
+
+        for (let i = 0; i < this.shortcutSamples.length; i++) {
+          const dSq = pos.distanceToSquared(this.shortcutSamples[i].point);
+          if (dSq < bestDistSq) {
+            bestDistSq = dSq;
+            bestSample = this.shortcutSamples[i];
+          }
+        }
+
+        const offset = pos.clone().sub(bestSample.point);
+        const lateralOffset = offset.dot(bestSample.right);
+        const heightAboveDeck = offset.dot(bestSample.normal);
+
+        return {
+          sample: bestSample,
+          lateralOffset,
+          heightAboveDeck,
+          distance: Math.sqrt(bestDistSq)
+        };
+      }
+    }
+
+    class VehiclePhysics {
+      constructor(trackSystem) {
+        this.track = trackSystem;
+        this.position = new THREE.Vector3();
+        this.heading = 0;
+        this.pitchAngle = 0;
+        this.rollAngle = 0;
+        this.verticalVelocity = 0;
+        this.grounded = true;
+
+        this.forwardSpeed = 0;
+        this.baseMaxSpeed = 92;
+        this.nitroMaxSpeed = 128;
+        this.nitroEnergy = 100;
+        this.isNitroActive = false;
+        this.isBraking = false;
+        this.activeZone = null;
+
+        this.resetToStart();
+      }
+
+      resetToStart() {
+        const startSample = this.track.samples[0];
+        this.position.copy(startSample.point).add(new THREE.Vector3(0, 1.4, 0));
+        this.heading = Math.atan2(-startSample.tangent.x, -startSample.tangent.z);
+        this.forwardSpeed = 0;
+        this.verticalVelocity = 0;
+        this.pitchAngle = 0;
+        this.rollAngle = 0;
+        this.grounded = true;
+        this.nitroEnergy = 100;
+        this.isNitroActive = false;
+        this.isBraking = false;
+        this.activeZone = null;
+      }
+
+      respawnOnTrack() {
+        const proj = this.track.projectPosition(this.position);
+        const safeSample = proj.sample;
+        this.position.copy(safeSample.point).add(new THREE.Vector3(0, 1.8, 0));
+        this.heading = Math.atan2(-safeSample.tangent.x, -safeSample.tangent.z);
+        this.forwardSpeed *= 0.35;
+        this.verticalVelocity = 0;
+        this.pitchAngle = 0;
+        this.rollAngle = 0;
+        this.grounded = true;
+      }
+
+      update(dt, controls) {
+        const clampedDt = Math.min(0.05, Math.max(0.001, dt));
+
+        const brake = Boolean(controls.brake);
+        const accelerate = brake ? false : Boolean(controls.accelerate);
+        const wantNitro = brake ? false : Boolean(controls.nitro);
+        const steerInput = THREE.MathUtils.clamp(Number(controls.steer || 0), -1, 1);
+        const pitchInput = THREE.MathUtils.clamp(Number(controls.pitch || 0), -1, 1);
+
+        this.isBraking = brake;
+
+        if (wantNitro && this.nitroEnergy > 0.5 && (accelerate || this.forwardSpeed > 12)) {
+          this.isNitroActive = true;
+          this.nitroEnergy = Math.max(0, this.nitroEnergy - 26 * clampedDt);
+        } else {
+          this.isNitroActive = false;
+          this.nitroEnergy = Math.min(100, this.nitroEnergy + 5.5 * clampedDt);
+        }
+
+        const preProj = this.track.projectPosition(this.position);
+        const inBoostTunnel = preProj.sample.isBoostTunnel && this.grounded;
+
+        if (inBoostTunnel) {
+          this.nitroEnergy = Math.min(100, this.nitroEnergy + 38 * clampedDt);
+        }
+
+        const effectiveMaxSpeed =
+          this.isNitroActive || inBoostTunnel ? this.nitroMaxSpeed : this.baseMaxSpeed;
+
+        if (brake) {
+          this.forwardSpeed -= 78 * clampedDt;
+          if (this.forwardSpeed < 0) this.forwardSpeed = 0;
+        } else if (accelerate || this.isNitroActive || inBoostTunnel) {
+          let thrust = 46;
+          if (this.isNitroActive) thrust += 34;
+          if (inBoostTunnel) thrust += 26;
+          this.forwardSpeed += thrust * clampedDt;
+        } else {
+          this.forwardSpeed -= (14 + this.forwardSpeed * 0.16) * clampedDt;
+          if (this.forwardSpeed < 0) this.forwardSpeed = 0;
+        }
+
+        if (this.forwardSpeed > effectiveMaxSpeed) {
+          this.forwardSpeed = THREE.MathUtils.lerp(
+            this.forwardSpeed,
+            effectiveMaxSpeed,
+            clampedDt * 4
+          );
+        }
+
+        const speedFactor = THREE.MathUtils.clamp(
+          0.45 + (this.forwardSpeed / this.baseMaxSpeed) * 0.75,
+          0.45,
+          1.2
+        );
+        this.heading -= steerInput * 1.85 * speedFactor * clampedDt;
+
+        const forwardDir = new THREE.Vector3(
+          -Math.sin(this.heading),
+          0,
+          -Math.cos(this.heading)
+        );
+        this.position.addScaledVector(forwardDir, this.forwardSpeed * clampedDt);
+
+        const postProj = this.track.projectPosition(this.position);
+        const sample = postProj.sample;
+        const targetGroundY = sample.point.y + 1.35;
+
+        if (sample.isJumpRamp && this.grounded && this.forwardSpeed > 45) {
+          this.grounded = false;
+          this.verticalVelocity = Math.max(this.verticalVelocity, 16 + this.forwardSpeed * 0.12);
+        }
+
+        if (this.grounded) {
+          if (this.position.y - targetGroundY > 3.2) {
+            this.grounded = false;
+          } else {
+            this.position.y = THREE.MathUtils.lerp(
+              this.position.y,
+              targetGroundY,
+              Math.min(1, clampedDt * 18)
+            );
+            this.verticalVelocity = 0;
+          }
+        }
+
+        if (!this.grounded) {
+          const airPitchLift = pitchInput * 7.5;
+          this.verticalVelocity += (-26 + airPitchLift) * clampedDt;
+          this.position.y += this.verticalVelocity * clampedDt;
+
+          if (
+            this.position.y <= targetGroundY &&
+            Math.abs(postProj.lateralOffset) <= sample.width * 0.58 &&
+            postProj.distance < 32
+          ) {
+            this.position.y = targetGroundY;
+            this.verticalVelocity = 0;
+            this.grounded = true;
+          }
+        }
+
+        const halfWidth = sample.width * 0.5 - 1.3;
+        if (
+          Math.abs(postProj.lateralOffset) > halfWidth &&
+          Math.abs(postProj.heightAboveDeck) < 5.5 &&
+          postProj.distance < 30
+        ) {
+          const sign = Math.sign(postProj.lateralOffset);
+          const excess = Math.abs(postProj.lateralOffset) - halfWidth;
+          this.position.addScaledVector(sample.right, -sign * excess);
+          this.forwardSpeed *= Math.max(0.82, 1 - clampedDt * 1.4);
+
+          const trackYaw = Math.atan2(-sample.tangent.x, -sample.tangent.z);
+          const yawDiff = Math.atan2(
+            Math.sin(trackYaw - this.heading),
+            Math.cos(trackYaw - this.heading)
+          );
+          this.heading += yawDiff * Math.min(1, clampedDt * 6);
+        }
+
+        if (this.position.y < sample.point.y - 38 || postProj.distance > 95) {
+          this.respawnOnTrack();
+        }
+
+        const slopePitch = Math.asin(THREE.MathUtils.clamp(sample.tangent.y, -0.5, 0.5));
+        const maxUserPitch = this.grounded ? 0.18 : 0.44;
+        const targetPitch = THREE.MathUtils.clamp(
+          slopePitch + pitchInput * maxUserPitch,
+          -0.55,
+          0.55
+        );
+        const targetRoll = THREE.MathUtils.clamp(
+          -steerInput * 0.42 + sample.bankAngle,
+          -0.65,
+          0.65
+        );
+
+        this.pitchAngle = THREE.MathUtils.lerp(
+          this.pitchAngle,
+          targetPitch,
+          Math.min(1, clampedDt * 10)
+        );
+        this.rollAngle = THREE.MathUtils.lerp(
+          this.rollAngle,
+          targetRoll,
+          Math.min(1, clampedDt * 10)
+        );
+
+        if (!this.grounded) {
+          this.activeZone = 'AIRBORNE! 騰空飛躍';
+        } else if (inBoostTunnel) {
+          this.activeZone = 'BOOST TUNNEL! 加速隧道';
+        } else if (sample.isShortcut) {
+          this.activeZone = 'NEON SHORTCUT! 捷徑軌道';
+        } else {
+          this.activeZone = null;
+        }
+
+        return {
+          speedKmh: this.forwardSpeed * 3.6,
+          nitroEnergy: this.nitroEnergy,
+          isNitroActive: this.isNitroActive,
+          isBraking: this.isBraking,
+          activeZone: this.activeZone,
+          trackSample: sample
+        };
+      }
+    }
+
+    /* ============================================================================
+       6. 3D PLAYER CRAFT & DUAL-MODE CAMERA RIG
+       ============================================================================ */
+    class PlayerVehicle {
+      constructor() {
+        this.mesh = new THREE.Group();
+        this.thrusterCones = [];
+        this.brakeLights = [];
+        this.cockpitElements = [];
+
+        this._buildCraftMesh();
+      }
+
+      _buildCraftMesh() {
+        const hullMat = new THREE.MeshStandardMaterial({
+          color: 0x131c33,
+          metalness: 0.75,
+          roughness: 0.25
+        });
+
+        const cyanGlowMat = new THREE.MeshStandardMaterial({
+          color: 0x00f3ff,
+          emissive: 0x00f3ff,
+          emissiveIntensity: 1.8,
+          roughness: 0.2
+        });
+
+        const goldMat = new THREE.MeshStandardMaterial({
+          color: 0xffbe0b,
+          emissive: 0xff8800,
+          emissiveIntensity: 0.5,
+          metalness: 0.8,
+          roughness: 0.2
+        });
+
+        const canopyMat = new THREE.MeshPhysicalMaterial({
+          color: 0x06152d,
+          metalness: 0.1,
+          roughness: 0.1,
+          transmission: 0.55,
+          transparent: true,
+          opacity: 0.78
+        });
+
+        const fuselageGeo = new THREE.ConeGeometry(1.15, 5.2, 6);
+        fuselageGeo.rotateX(-Math.PI / 2);
+        fuselageGeo.scale(1.15, 0.45, 1.0);
+        const fuselage = new THREE.Mesh(fuselageGeo, hullMat);
+        fuselage.position.set(0, 0.1, -0.3);
+        this.mesh.add(fuselage);
+
+        const prongGeo = new THREE.BoxGeometry(0.32, 0.2, 3.2);
+        const leftProng = new THREE.Mesh(prongGeo, hullMat);
+        leftProng.position.set(-0.78, 0.04, -1.55);
+        leftProng.rotation.y = -0.06;
+
+        const rightProng = new THREE.Mesh(prongGeo, hullMat);
+        rightProng.position.set(0.78, 0.04, -1.55);
+        rightProng.rotation.y = 0.06;
+
+        const stripGeo = new THREE.BoxGeometry(0.08, 0.08, 3.0);
+        const leftStrip = new THREE.Mesh(stripGeo, cyanGlowMat);
+        leftStrip.position.set(-0.92, 0.08, -1.55);
+        leftStrip.rotation.y = -0.06;
+
+        const rightStrip = new THREE.Mesh(stripGeo, cyanGlowMat);
+        rightStrip.position.set(0.92, 0.08, -1.55);
+        rightStrip.rotation.y = 0.06;
+
+        this.mesh.add(leftProng, rightProng, leftStrip, rightStrip);
+
+        const wingGeo = new THREE.BoxGeometry(4.4, 0.12, 1.6);
+        const wings = new THREE.Mesh(wingGeo, hullMat);
+        wings.position.set(0, 0.02, 0.75);
+        this.mesh.add(wings);
+
+        const wingTipGeo = new THREE.BoxGeometry(0.14, 0.48, 1.35);
+        const leftTip = new THREE.Mesh(wingTipGeo, goldMat);
+        leftTip.position.set(-2.2, 0.18, 0.8);
+        leftTip.rotation.z = 0.25;
+
+        const rightTip = new THREE.Mesh(wingTipGeo, goldMat);
+        rightTip.position.set(2.2, 0.18, 0.8);
+        rightTip.rotation.z = -0.25;
+        this.mesh.add(leftTip, rightTip);
+
+        const canopyGeo = new THREE.SphereGeometry(0.75, 16, 12);
+        canopyGeo.scale(0.85, 0.52, 1.75);
+        const canopy = new THREE.Mesh(canopyGeo, canopyMat);
+        canopy.position.set(0, 0.42, -0.15);
+        this.mesh.add(canopy);
+        this.cockpitElements.push(canopy);
+
+        const nozzleGeo = new THREE.CylinderGeometry(0.28, 0.34, 0.6, 12);
+        nozzleGeo.rotateX(Math.PI / 2);
+
+        const flameGeo = new THREE.ConeGeometry(0.26, 1.8, 12);
+        flameGeo.rotateX(Math.PI / 2);
+        flameGeo.translate(0, 0, 0.9);
+
+        for (const xOffset of [-0.58, 0.58]) {
+          const nozzle = new THREE.Mesh(nozzleGeo, hullMat);
+          nozzle.position.set(xOffset, 0.1, 2.15);
+          this.mesh.add(nozzle);
+
+          const flameMat = new THREE.MeshBasicMaterial({
+            color: 0x00f3ff,
+            transparent: true,
+            opacity: 0.88
+          });
+          const flame = new THREE.Mesh(flameGeo, flameMat);
+          flame.position.set(xOffset, 0.1, 2.35);
+          this.mesh.add(flame);
+          this.thrusterCones.push(flame);
+        }
+
+        const brakeGeo = new THREE.BoxGeometry(1.5, 0.12, 0.12);
+        const brakeMat = new THREE.MeshStandardMaterial({
+          color: 0x440008,
+          emissive: 0xff1133,
+          emissiveIntensity: 0.2
+        });
+        const brakeBar = new THREE.Mesh(brakeGeo, brakeMat);
+        brakeBar.position.set(0, 0.34, 2.05);
+        this.mesh.add(brakeBar);
+        this.brakeLights.push(brakeBar);
+
+        this.underglowLight = new THREE.PointLight(0x00f3ff, 2.2, 14);
+        this.underglowLight.position.set(0, -0.3, 0);
+        this.mesh.add(this.underglowLight);
+      }
+
+      updateVisuals(physics, telemetry, elapsedTime) {
+        this.mesh.position.copy(physics.position);
+        this.mesh.rotation.order = 'YXZ';
+        this.mesh.rotation.y = physics.heading;
+        this.mesh.rotation.x = physics.pitchAngle;
+        this.mesh.rotation.z = physics.rollAngle;
+
+        const speedRatio = Math.min(1, physics.forwardSpeed / physics.baseMaxSpeed);
+        const pulse = 0.92 + Math.sin(elapsedTime * 42) * 0.08;
+        const lengthScale = telemetry.isNitroActive
+          ? 2.4 * pulse
+          : (0.35 + speedRatio * 1.1) * pulse;
+
+        for (const cone of this.thrusterCones) {
+          cone.scale.set(
+            telemetry.isNitroActive ? 1.35 : 1.0,
+            telemetry.isNitroActive ? 1.35 : 1.0,
+            lengthScale
+          );
+          cone.material.color.setHex(telemetry.isNitroActive ? 0x7df9ff : 0x00b4d8);
+        }
+
+        this.underglowLight.color.setHex(
+          telemetry.isBraking ? 0xff2a4b : telemetry.isNitroActive ? 0x80ffff : 0x00f3ff
+        );
+        this.underglowLight.intensity = telemetry.isNitroActive ? 4.2 : 2.2;
+
+        for (const lightMesh of this.brakeLights) {
+          lightMesh.material.emissiveIntensity = telemetry.isBraking ? 4.5 : 0.25;
+        }
+      }
+
+      setFirstPersonMode(isFirstPerson) {
+        for (const el of this.cockpitElements) {
+          el.visible = !isFirstPerson;
+        }
+      }
+    }
+
+    class CameraRig {
+      constructor(camera) {
+        this.camera = camera;
+        this.mode = 'third';
+        this.currentPos = new THREE.Vector3(0, 6, 14);
+        this.currentLookAt = new THREE.Vector3(0, 2, -10);
+      }
+
+      toggleMode() {
+        this.mode = this.mode === 'third' ? 'first' : 'third';
+        return this.mode;
+      }
+
+      update(dt, physics, telemetry, elapsedTime) {
+        const clampedDt = Math.min(0.05, Math.max(0.001, dt));
+        const speedRatio = THREE.MathUtils.clamp(
+          physics.forwardSpeed / physics.baseMaxSpeed,
+          0,
+          1.35
+        );
+
+        const targetFov =
+          (this.mode === 'first' ? 74 : 64) +
+          speedRatio * 14 +
+          (telemetry.isNitroActive ? 9 : 0);
+
+        this.camera.fov = THREE.MathUtils.lerp(
+          this.camera.fov,
+          targetFov,
+          Math.min(1, clampedDt * 8)
+        );
+        this.camera.updateProjectionMatrix();
+
+        const craftQuat = new THREE.Quaternion().setFromEuler(
+          new THREE.Euler(physics.pitchAngle, physics.heading, physics.rollAngle, 'YXZ')
+        );
+
+        if (this.mode === 'first') {
+          const cockpitLocalOffset = new THREE.Vector3(0, 0.62, -0.35).applyQuaternion(craftQuat);
+          this.camera.position.copy(physics.position).add(cockpitLocalOffset);
+
+          if (telemetry.isNitroActive) {
+            this.camera.position.x += Math.sin(elapsedTime * 55) * 0.03;
+            this.camera.position.y += Math.cos(elapsedTime * 63) * 0.03;
+          }
+
+          const lookForward = new THREE.Vector3(0, 0.35, -35).applyQuaternion(craftQuat);
+          this.camera.up.set(0, 1, 0).applyQuaternion(craftQuat);
+          this.camera.lookAt(physics.position.clone().add(lookForward));
+        } else {
+          this.camera.up.set(0, 1, 0);
+
+          const yawOnlyQuat = new THREE.Quaternion().setFromAxisAngle(
+            new THREE.Vector3(0, 1, 0),
+            physics.heading
+          );
+
+          const chaseOffset = new THREE.Vector3(
+            0,
+            3.5 + speedRatio * 0.35,
+            9.4 + speedRatio * 1.4
+          ).applyQuaternion(yawOnlyQuat);
+
+          const desiredPos = physics.position.clone().add(chaseOffset);
+          this.currentPos.lerp(desiredPos, Math.min(1, clampedDt * 12));
+          this.camera.position.copy(this.currentPos);
+
+          if (telemetry.isNitroActive) {
+            this.camera.position.x += Math.sin(elapsedTime * 50) * 0.06;
+            this.camera.position.y += Math.cos(elapsedTime * 58) * 0.06;
+          }
+
+          const lookAhead = new THREE.Vector3(0, 1.3, -18).applyQuaternion(craftQuat);
+          const desiredLookAt = physics.position.clone().add(lookAhead);
+          this.currentLookAt.lerp(desiredLookAt, Math.min(1, clampedDt * 16));
+          this.camera.lookAt(this.currentLookAt);
+        }
+      }
+    }
+
+    /* ============================================================================
+       7. PC DISPLAY MAIN GAME ORCHESTRATOR (Default Mode)
+       ============================================================================ */
+    class NebulaRushStandalone {
+      constructor() {
+        this.roomCode = generateRoomCode();
+        this.raceState = 'LOBBY';
+        this.totalLaps = 3;
+        this.currentLap = 1;
+        this.passedCheckpoints = new Set();
+        this.raceElapsedMs = 0;
+        this.currentLapMs = 0;
+        this.bestLapMs = Infinity;
+        this.topSpeedKmh = 0;
+
+        this.keyboardInput = {
+          accelerate: false,
+          brake: false,
+          nitro: false,
+          left: false,
+          right: false,
+          pitchUp: false,
+          pitchDown: false
+        };
+
+        this.remoteInput = {
+          connected: false,
+          lastPacketAt: 0,
+          accelerate: false,
+          brake: false,
+          nitro: false,
+          steer: 0,
+          pitch: 0
+        };
+
+        this.asteroids = [];
+        this.lastFrameTime = performance.now();
+        this._lastTelemetryPush = 0;
+
+        this.audio = new AudioSynth();
+        this._cacheElements();
+        this._initThreeScene();
+        this._buildSpaceEnvironment();
+        this._buildTrackMeshes();
+
+        this.minimap = new MinimapRenderer(
+          this.el.minimapCanvas,
+          this.el.minimapSector,
+          this.track
+        );
+
+        this.vehicle = new PlayerVehicle();
+        this.scene.add(this.vehicle.mesh);
+        this.cameraRig = new CameraRig(this.camera);
+
+        this._initDualDeviceHost();
+        this._bindKeyboard();
+        this._bindUiEvents();
+
+        requestAnimationFrame((t) => this._loop(t));
+      }
+
+      _cacheElements() {
+        this.el = {
+          minimapCanvas: document.getElementById('minimap-canvas'),
+          minimapSector: document.getElementById('minimap-sector'),
+          hudLap: document.getElementById('hud-lap'),
+          hudTimer: document.getElementById('hud-timer'),
+          hudBestLap: document.getElementById('hud-best-lap'),
+          hudConnBadge: document.getElementById('hud-conn-badge'),
+          hudConnText: document.getElementById('hud-conn-text'),
+          hudLatency: document.getElementById('hud-latency'),
+          btnHudQr: document.getElementById('btn-hud-qr'),
+          btnHudCamera: document.getElementById('btn-hud-camera'),
+          btnHudSound: document.getElementById('btn-hud-sound'),
+          btnHudPause: document.getElementById('btn-hud-pause'),
+          hudZoneAlert: document.getElementById('hud-zone-alert'),
+          cockpitReticle: document.getElementById('cockpit-reticle'),
+          hudSpeed: document.getElementById('hud-speed'),
+          hudSpeedBar: document.getElementById('hud-speed-bar'),
+          hudNitroValue: document.getElementById('hud-nitro-value'),
+          hudNitroBar: document.getElementById('hud-nitro-bar'),
+          telSteer: document.getElementById('tel-steer-indicator'),
+          telPitch: document.getElementById('tel-pitch-indicator'),
+          telBrake: document.getElementById('tel-brake'),
+          telNitro: document.getElementById('tel-nitro'),
+          telThrottle: document.getElementById('tel-throttle'),
+          lobbyOverlay: document.getElementById('lobby-overlay'),
+          qrcodeContainer: document.getElementById('qrcode-container'),
+          lobbyRoomCode: document.getElementById('lobby-room-code'),
+          btnRefreshRoom: document.getElementById('btn-refresh-room'),
+          lobbyConnStatus: document.getElementById('lobby-conn-status'),
+          qrHostWarning: document.getElementById('qr-host-warning'),
+          qrTargetUrl: document.getElementById('qr-target-url'),
+          btnRegenQr: document.getElementById('btn-regen-qr'),
+          btnCopyQrUrl: document.getElementById('btn-copy-qr-url'),
+          btnOpenCtrlTab: document.getElementById('btn-open-ctrl-tab'),
+          btnExportHtml: document.getElementById('btn-export-html'),
+          btnStartRace: document.getElementById('btn-start-race'),
+          countdownOverlay: document.getElementById('countdown-overlay'),
+          countdownText: document.getElementById('countdown-text'),
+          pauseOverlay: document.getElementById('pause-overlay'),
+          btnResume: document.getElementById('btn-resume'),
+          btnToggleCamPause: document.getElementById('btn-toggle-cam-pause'),
+          btnRespawnPause: document.getElementById('btn-respawn-pause'),
+          btnRestartPause: document.getElementById('btn-restart-pause'),
+          finishOverlay: document.getElementById('finish-overlay'),
+          resTotalTime: document.getElementById('res-total-time'),
+          resBestLap: document.getElementById('res-best-lap'),
+          resTopSpeed: document.getElementById('res-top-speed'),
+          resRating: document.getElementById('res-rating'),
+          btnRaceAgain: document.getElementById('btn-race-again')
+        };
+      }
+
+      _isSandboxOrLocalEnv() {
+        const host = window.location.hostname;
+        const proto = window.location.protocol;
+        return (
+          proto === 'file:' ||
+          proto === 'blob:' ||
+          proto === 'about:' ||
+          !host ||
+          host === 'localhost' ||
+          host === '127.0.0.1' ||
+          host.endsWith('.usercontent.goog') ||
+          host.includes('webcontainer')
+        );
+      }
+
+      _buildControllerUrl(customBaseUrl = '') {
+        if (customBaseUrl && customBaseUrl.startsWith('http')) {
+          try {
+            const parsed = new URL(customBaseUrl);
+            parsed.hash = '';
+            parsed.search = '';
+            parsed.searchParams.set('mode', 'controller');
+            parsed.searchParams.set('room', this.roomCode);
+            return parsed.toString();
+          } catch (_) {}
+        }
+
+        if (this._isSandboxOrLocalEnv()) {
+          const savedGhUrl = localStorage.getItem('nebula_rush_github_url') || '';
+          if (savedGhUrl.startsWith('http')) {
+            try {
+              const parsed = new URL(savedGhUrl);
+              parsed.hash = '';
+              parsed.search = '';
+              parsed.searchParams.set('mode', 'controller');
+              parsed.searchParams.set('room', this.roomCode);
+              return parsed.toString();
+            } catch (_) {}
+          }
+          return `https://username.github.io/nebula-rush/?mode=controller&room=${this.roomCode}`;
+        }
+
+        const currentUrl = new URL(window.location.href);
+        currentUrl.hash = '';
+        currentUrl.search = '';
+        currentUrl.searchParams.set('mode', 'controller');
+        currentUrl.searchParams.set('room', this.roomCode);
+        return currentUrl.toString();
+      }
+
+      _renderQrCode(url) {
+        this.el.qrcodeContainer.innerHTML = '';
+        if (typeof QRCode !== 'undefined') {
+          try {
+            new QRCode(this.el.qrcodeContainer, {
+              text: url,
+              width: 172,
+              height: 172,
+              colorDark: '#050814',
+              colorLight: '#ffffff',
+              correctLevel: QRCode.CorrectLevel.L
+            });
+          } catch (_) {
+            this.el.qrcodeContainer.textContent = url;
+          }
+        } else {
+          this.el.qrcodeContainer.textContent = url;
+        }
+      }
+
+      _updateHostWarningBanner() {
+        const warnBox = this.el.qrHostWarning;
+        if (!warnBox) return;
+
+        if (this._isSandboxOrLocalEnv()) {
+          warnBox.classList.remove('hidden');
+          warnBox.innerHTML =
+            '💡 <strong>目前位於預覽/本機環境：</strong>手機直接掃描暫時無法連入預覽沙盒。請點擊下方「<strong>⬇ 匯出 HTML 檔</strong>」並上傳至 <strong>GitHub Pages</strong>，開啟公開網址後手機即可跨網路掃描連線（本機可先按「本機開啟操縱板測試」體驗）。';
+        } else {
+          warnBox.classList.add('hidden');
+        }
+      }
+
+      refreshRoomAndQr(showFeedback = true) {
+        let nextCode = generateRoomCode();
+        while (nextCode === this.roomCode) {
+          nextCode = generateRoomCode();
+        }
+        this.roomCode = nextCode;
+        this.el.lobbyRoomCode.textContent = this.roomCode;
+
+        this._resetRemoteInput('等待手機連線');
+        this._bindHostLink();
+
+        const currentBase = this.el.qrTargetUrl.value.trim();
+        const updatedUrl = this._buildControllerUrl(currentBase);
+        this.el.qrTargetUrl.value = updatedUrl;
+        this._renderQrCode(updatedUrl);
+
+        if (showFeedback && this.el.btnRefreshRoom) {
+          this.el.btnRefreshRoom.textContent = '✓ 已更新房間與 QR';
+          setTimeout(() => {
+            this.el.btnRefreshRoom.textContent = '🔄 一鍵更新房間與 QR';
+          }, 1200);
+        }
+      }
+
+      _bindHostLink() {
+        if (this.link) {
+          this.link.destroy();
+        }
+
+        this.link = new DualDeviceLink('host', this.roomCode);
+
+        this.link.on('peer:status', ({ state, reason }) => {
+          if (this.remoteInput.connected) return;
+          if (state === 'ready') {
+            this.el.lobbyConnStatus.textContent =
+              '☁️ 雲端配對通道就緒 — 請用手機掃描上方 QR Code';
+          } else if (state === 'connecting') {
+            this.el.lobbyConnStatus.textContent = '正在建立雲端配對通道...';
+          } else if (state === 'error') {
+            this.el.lobbyConnStatus.textContent = `雲端連線異常 (${reason || '重試中'})，本機分頁仍可測試`;
+          }
+        });
+
+        this.link.on('peer:id-collision', () => {
+          this.refreshRoomAndQr(false);
+        });
+
+        this.link.on('connected', () => {
+          this._setControllerConnected(true);
+        });
+
+        this.link.on('hello', () => {
+          this._setControllerConnected(true);
+        });
+
+        this.link.on('disconnected', () => {
+          this._resetRemoteInput('手機已斷線');
+        });
+
+        this.link.on('latency', (ms) => {
+          this.el.hudLatency.textContent = `${ms}ms`;
+        });
+
+        this.link.on('control', (data) => {
+          if (!this.remoteInput.connected) {
+            this._setControllerConnected(true);
+          }
+          this.remoteInput.lastPacketAt = Date.now();
+          this.remoteInput.accelerate = Boolean(data.accelerate);
+          this.remoteInput.brake = Boolean(data.brake);
+          this.remoteInput.nitro = Boolean(data.nitro);
+          this.remoteInput.steer = Number(data.steer || 0);
+          this.remoteInput.pitch = Number(data.pitch || 0);
+        });
+
+        this.link.on('action', ({ name }) => {
+          if (name === 'start_race' && this.raceState === 'LOBBY') {
+            this.audio.unlock();
+            this.startCountdown();
+          } else if (name === 'restart_race') {
+            this.audio.unlock();
+            this.startCountdown();
+          }
+        });
+      }
+
+      _initDualDeviceHost() {
+        this.el.lobbyRoomCode.textContent = this.roomCode;
+
+        const initialUrl = this._buildControllerUrl();
+        this.el.qrTargetUrl.value = initialUrl;
+        this._renderQrCode(initialUrl);
+        this._updateHostWarningBanner();
+        this._bindHostLink();
+
+        if (this._pingInterval) {
+          clearInterval(this._pingInterval);
+        }
+        this._pingInterval = setInterval(() => {
+          if (this.link && this.remoteInput.connected) {
+            this.link.ping();
+          }
+        }, 1500);
+      }
+
+      _setControllerConnected(connected) {
+        this.remoteInput.connected = connected;
+        this.el.hudConnBadge.classList.toggle('connected', connected);
+        this.el.hudConnBadge.classList.toggle('waiting', !connected);
+        this.el.hudConnText.textContent = connected ? '手機操縱板已連線' : '等待手機連線';
+
+        this.el.lobbyConnStatus.classList.toggle('connected', connected);
+        this.el.lobbyConnStatus.classList.toggle('waiting', !connected);
+        this.el.lobbyConnStatus.textContent = connected
+          ? '✓ 手機無線操縱板已連線！可隨時開始比賽'
+          : '等待手機掃描連線中...';
+      }
+
+      _resetRemoteInput(reasonText) {
+        this.remoteInput.connected = false;
+        this.remoteInput.accelerate = false;
+        this.remoteInput.brake = false;
+        this.remoteInput.nitro = false;
+        this.remoteInput.steer = 0;
+        this.remoteInput.pitch = 0;
+        this._setControllerConnected(false);
+        this.el.hudConnText.textContent = reasonText;
+      }
+
+      _initThreeScene() {
+        const container = document.getElementById('game-canvas-container');
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0x03050e);
+        this.scene.fog = new THREE.FogExp2(0x040714, 0.0011);
+
+        this.camera = new THREE.PerspectiveCamera(
+          64,
+          window.innerWidth / window.innerHeight,
+          0.2,
+          2500
+        );
+
+        this.renderer = new THREE.WebGLRenderer({
+          antialias: true,
+          powerPreference: 'high-performance'
+        });
+        this.renderer.setSize(window.innerWidth, window.innerHeight);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        this.renderer.toneMappingExposure = 1.15;
+        container.appendChild(this.renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0x3a528a, 1.3);
+        this.scene.add(ambientLight);
+
+        const sunLight = new THREE.DirectionalLight(0xfff1d6, 2.4);
+        sunLight.position.set(280, 320, -400);
+        this.scene.add(sunLight);
+
+        const nebulaRimLight = new THREE.DirectionalLight(0x00f3ff, 1.1);
+        nebulaRimLight.position.set(-300, 120, 260);
+        this.scene.add(nebulaRimLight);
+
+        window.addEventListener('resize', () => {
+          this.camera.aspect = window.innerWidth / window.innerHeight;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+      }
+
+      _buildSpaceEnvironment() {
+        const starCount = 3600;
+        const starPositions = new Float32Array(starCount * 3);
+        const starColors = new Float32Array(starCount * 3);
+        const palette = [
+          new THREE.Color(0xffffff),
+          new THREE.Color(0x9be8ff),
+          new THREE.Color(0xffd6a5),
+          new THREE.Color(0xc77dff)
+        ];
+
+        for (let i = 0; i < starCount; i++) {
+          const r = 700 + Math.random() * 1200;
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+
+          starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+          starPositions[i * 3 + 1] = r * Math.cos(phi);
+          starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+          const c = palette[i % palette.length];
+          starColors[i * 3] = c.r;
+          starColors[i * 3 + 1] = c.g;
+          starColors[i * 3 + 2] = c.b;
+        }
+
+        const starGeo = new THREE.BufferGeometry();
+        starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+        starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+        const starMat = new THREE.PointsMaterial({
+          size: 2.4,
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.9
+        });
+        this.scene.add(new THREE.Points(starGeo, starMat));
+
+        const planetGroup = new THREE.Group();
+        planetGroup.position.set(620, 190, -780);
+
+        const planetGeo = new THREE.SphereGeometry(165, 48, 36);
+        const planetMat = new THREE.MeshStandardMaterial({
+          color: 0x243b7a,
+          emissive: 0x0b1638,
+          roughness: 0.65
+        });
+        planetGroup.add(new THREE.Mesh(planetGeo, planetMat));
+
+        const ringGeo = new THREE.RingGeometry(210, 320, 64);
+        ringGeo.rotateX(Math.PI / 2.35);
+        ringGeo.rotateY(0.28);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0x00f3ff,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.28
+        });
+        planetGroup.add(new THREE.Mesh(ringGeo, ringMat));
+        this.scene.add(planetGroup);
+
+        const moonGeo = new THREE.SphereGeometry(58, 32, 24);
+        const moonMat = new THREE.MeshStandardMaterial({
+          color: 0x8f2d56,
+          emissive: 0x2b0918,
+          roughness: 0.8
+        });
+        const moon = new THREE.Mesh(moonGeo, moonMat);
+        moon.position.set(-480, 140, 560);
+        this.scene.add(moon);
+
+        const asteroidGeo = new THREE.DodecahedronGeometry(1, 1);
+        const asteroidMat = new THREE.MeshStandardMaterial({
+          color: 0x2c354d,
+          roughness: 0.85,
+          metalness: 0.25
+        });
+
+        for (let i = 0; i < 85; i++) {
+          const ast = new THREE.Mesh(asteroidGeo, asteroidMat);
+          const angle = (i / 85) * Math.PI * 2;
+          const radius = 140 + Math.random() * 520;
+          ast.position.set(
+            180 + Math.cos(angle) * radius,
+            -60 + Math.random() * 190,
+            Math.sin(angle) * radius
+          );
+          const scale = 3 + Math.random() * 13;
+          ast.scale.set(scale, scale * 0.78, scale * 0.9);
+          ast.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+          this.scene.add(ast);
+          this.asteroids.push({
+            mesh: ast,
+            rotSpeed: (Math.random() - 0.5) * 0.35
+          });
+        }
+      }
+
+      _buildTrackMeshes() {
+        this.track = new TrackSystem();
+        this.physics = new VehiclePhysics(this.track);
+
+        const buildRibbonFromSamples = (samples, closedLoop, isShortcut = false) => {
+          const positions = [];
+          const uvs = [];
+          const indices = [];
+
+          const count = samples.length;
+          for (let i = 0; i < count; i++) {
+            const s = samples[i];
+            const halfW = s.width * 0.5;
+            const leftPt = s.point.clone().addScaledVector(s.right, -halfW);
+            const rightPt = s.point.clone().addScaledVector(s.right, halfW);
+
+            positions.push(leftPt.x, leftPt.y, leftPt.z);
+            positions.push(rightPt.x, rightPt.y, rightPt.z);
+
+            const vCoord = (i / count) * (isShortcut ? 18 : 95);
+            uvs.push(0, vCoord, 1, vCoord);
+          }
+
+          const segLimit = closedLoop ? count : count - 1;
+          for (let i = 0; i < segLimit; i++) {
+            const a = i * 2;
+            const b = i * 2 + 1;
+            const c = ((i + 1) % count) * 2;
+            const d = ((i + 1) % count) * 2 + 1;
+            indices.push(a, b, c, b, d, c);
+          }
+
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+          geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+          geo.setIndex(indices);
+          geo.computeVertexNormals();
+
+          const canvas = document.createElement('canvas');
+          canvas.width = 256;
+          canvas.height = 256;
+          const ctx = canvas.getContext('2d');
+
+          ctx.fillStyle = isShortcut ? '#160b2e' : '#091126';
+          ctx.fillRect(0, 0, 256, 256);
+
+          ctx.fillStyle = isShortcut ? '#ff2a85' : '#00f3ff';
+          ctx.fillRect(0, 0, 12, 256);
+          ctx.fillRect(244, 0, 12, 256);
+
+          ctx.strokeStyle = isShortcut ? 'rgba(255,42,133,0.45)' : 'rgba(0,243,255,0.35)';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(78, 170);
+          ctx.lineTo(128, 110);
+          ctx.lineTo(178, 170);
+          ctx.stroke();
+
+          const tex = new THREE.CanvasTexture(canvas);
+          tex.wrapS = THREE.RepeatWrapping;
+          tex.wrapT = THREE.RepeatWrapping;
+
+          const mat = new THREE.MeshStandardMaterial({
+            map: tex,
+            roughness: 0.35,
+            metalness: 0.45,
+            side: THREE.DoubleSide
+          });
+
+          this.scene.add(new THREE.Mesh(geo, mat));
+
+          const leftPts = samples.map((s) =>
+            s.point.clone().addScaledVector(s.right, -s.width * 0.5).add(new THREE.Vector3(0, 0.75, 0))
+          );
+          const rightPts = samples.map((s) =>
+            s.point.clone().addScaledVector(s.right, s.width * 0.5).add(new THREE.Vector3(0, 0.75, 0))
+          );
+
+          const railMat = new THREE.MeshBasicMaterial({
+            color: isShortcut ? 0xff2a85 : 0x00f3ff
+          });
+
+          for (const pts of [leftPts, rightPts]) {
+            const railCurve = new THREE.CatmullRomCurve3(pts, closedLoop);
+            const railGeo = new THREE.TubeGeometry(
+              railCurve,
+              closedLoop ? 420 : 80,
+              0.22,
+              6,
+              closedLoop
+            );
+            this.scene.add(new THREE.Mesh(railGeo, railMat));
+          }
+        };
+
+        buildRibbonFromSamples(this.track.samples, true, false);
+        buildRibbonFromSamples(this.track.shortcutSamples, false, true);
+
+        const ringGeo = new THREE.TorusGeometry(13.5, 0.35, 8, 32);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0x00f3ff,
+          transparent: true,
+          opacity: 0.75
+        });
+
+        const jumpStripGeo = new THREE.BoxGeometry(20, 0.35, 2.2);
+        const jumpStripMat = new THREE.MeshBasicMaterial({ color: 0xffbe0b });
+
+        for (let i = 0; i < this.track.samples.length; i += 12) {
+          const s = this.track.samples[i];
+          if (s.isBoostTunnel) {
+            const ring = new THREE.Mesh(ringGeo, ringMat);
+            ring.position.copy(s.point).add(new THREE.Vector3(0, 2.5, 0));
+            ring.lookAt(s.point.clone().add(s.tangent).add(new THREE.Vector3(0, 2.5, 0)));
+            this.scene.add(ring);
+          } else if (s.isJumpRamp) {
+            const strip = new THREE.Mesh(jumpStripGeo, jumpStripMat);
+            strip.position.copy(s.point).add(new THREE.Vector3(0, 0.25, 0));
+            strip.lookAt(s.point.clone().add(s.tangent).add(new THREE.Vector3(0, 0.25, 0)));
+            this.scene.add(strip);
+          }
+        }
+
+        const startSample = this.track.samples[0];
+        const archGeo = new THREE.TorusGeometry(13.5, 0.65, 10, 32, Math.PI);
+        const archMat = new THREE.MeshStandardMaterial({
+          color: 0xffbe0b,
+          emissive: 0xffbe0b,
+          emissiveIntensity: 1.5
+        });
+        const arch = new THREE.Mesh(archGeo, archMat);
+        arch.position.copy(startSample.point);
+        arch.lookAt(startSample.point.clone().add(startSample.tangent));
+        this.scene.add(arch);
+      }
+
+      _bindKeyboard() {
+        window.addEventListener('keydown', (e) => {
+          this.audio.unlock();
+          if (e.repeat && (e.code === 'KeyC' || e.code === 'Escape')) return;
+
+          switch (e.code) {
+            case 'KeyW':
+            case 'ArrowUp':
+              this.keyboardInput.accelerate = true;
+              break;
+            case 'KeyS':
+            case 'ArrowDown':
+              this.keyboardInput.brake = true;
+              break;
+            case 'ShiftLeft':
+            case 'ShiftRight':
+              this.keyboardInput.nitro = true;
+              break;
+            case 'KeyA':
+            case 'ArrowLeft':
+              this.keyboardInput.left = true;
+              break;
+            case 'KeyD':
+            case 'ArrowRight':
+              this.keyboardInput.right = true;
+              break;
+            case 'KeyQ':
+              this.keyboardInput.pitchDown = true;
+              break;
+            case 'KeyE':
+              this.keyboardInput.pitchUp = true;
+              break;
+            case 'KeyC':
+              this.switchCamera();
+              break;
+            case 'KeyR':
+              if (this.raceState === 'RACING') {
+                this.physics.respawnOnTrack();
+              }
+              break;
+            case 'Escape':
+              if (this.raceState === 'RACING' || this.raceState === 'PAUSED') {
+                this.togglePause();
+              }
+              break;
+            case 'Enter':
+              if (this.raceState === 'LOBBY') {
+                this.startCountdown();
+              }
+              break;
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          switch (e.code) {
+            case 'KeyW':
+            case 'ArrowUp':
+              this.keyboardInput.accelerate = false;
+              break;
+            case 'KeyS':
+            case 'ArrowDown':
+              this.keyboardInput.brake = false;
+              break;
+            case 'ShiftLeft':
+            case 'ShiftRight':
+              this.keyboardInput.nitro = false;
+              break;
+            case 'KeyA':
+            case 'ArrowLeft':
+              this.keyboardInput.left = false;
+              break;
+            case 'KeyD':
+            case 'ArrowRight':
+              this.keyboardInput.right = false;
+              break;
+            case 'KeyQ':
+              this.keyboardInput.pitchDown = false;
+              break;
+            case 'KeyE':
+              this.keyboardInput.pitchUp = false;
+              break;
+          }
+        });
+
+        window.addEventListener('blur', () => {
+          this.keyboardInput = {
+            accelerate: false,
+            brake: false,
+            nitro: false,
+            left: false,
+            right: false,
+            pitchUp: false,
+            pitchDown: false
+          };
+        });
+      }
+
+      _bindUiEvents() {
+        this.el.btnStartRace.addEventListener('click', () => {
+          this.audio.unlock();
+          this.startCountdown();
+        });
+
+        this.el.btnHudQr.addEventListener('click', () => {
+          this.el.lobbyOverlay.classList.toggle('hidden');
+        });
+
+        this.el.btnHudCamera.addEventListener('click', () => this.switchCamera());
+
+        this.el.btnHudSound.addEventListener('click', () => {
+          const next = !this.audio.enabled;
+          this.audio.setEnabled(next);
+          if (next) this.audio.unlock();
+          this.el.btnHudSound.textContent = next ? 'SFX ON' : 'SFX OFF';
+          this.el.btnHudSound.classList.toggle('active', next);
+        });
+
+        this.el.btnHudPause.addEventListener('click', () => {
+          if (this.raceState === 'RACING' || this.raceState === 'PAUSED') {
+            this.togglePause();
+          }
+        });
+
+        this.el.btnResume.addEventListener('click', () => this.togglePause());
+        this.el.btnToggleCamPause.addEventListener('click', () => this.switchCamera());
+        this.el.btnRespawnPause.addEventListener('click', () => {
+          this.physics.respawnOnTrack();
+          this.togglePause();
+        });
+        this.el.btnRestartPause.addEventListener('click', () => this.startCountdown());
+        this.el.btnRaceAgain.addEventListener('click', () => this.startCountdown());
+
+        this.el.btnRefreshRoom.addEventListener('click', () => {
+          this.refreshRoomAndQr(true);
+        });
+
+        const applyCustomUrl = () => {
+          const raw = this.el.qrTargetUrl.value.trim();
+          const finalUrl = this._buildControllerUrl(raw);
+          this.el.qrTargetUrl.value = finalUrl;
+          if (raw.startsWith('http')) {
+            try {
+              const baseOnly = new URL(raw);
+              baseOnly.search = '';
+              baseOnly.hash = '';
+              localStorage.setItem('nebula_rush_github_url', baseOnly.toString());
+            } catch (_) {}
+          }
+          this._renderQrCode(finalUrl);
+        };
+
+        this.el.btnRegenQr.addEventListener('click', applyCustomUrl);
+        this.el.qrTargetUrl.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') applyCustomUrl();
+        });
+
+        this.el.btnCopyQrUrl.addEventListener('click', () => {
+          const url = this.el.qrTargetUrl.value;
+          const temp = document.createElement('textarea');
+          temp.value = url;
+          document.body.appendChild(temp);
+          temp.select();
+          try {
+            document.execCommand('copy');
+            this.el.btnCopyQrUrl.textContent = '已複製網址！';
+            setTimeout(() => {
+              this.el.btnCopyQrUrl.textContent = '複製控制器網址';
+            }, 1600);
+          } catch (_) {}
+          document.body.removeChild(temp);
+        });
+
+        this.el.btnOpenCtrlTab.addEventListener('click', () => {
+          const href = window.location.href;
+          const localUrl = href.startsWith('blob:')
+            ? `${href.split('#')[0]}#mode=controller&room=${this.roomCode}`
+            : `${window.location.origin}${window.location.pathname}?mode=controller&room=${this.roomCode}`;
+          window.open(localUrl, '_blank');
+        });
+
+        this.el.btnExportHtml.addEventListener('click', () => {
+          const clonedRoot = document.documentElement.cloneNode(true);
+          const canvasWrap = clonedRoot.querySelector('#game-canvas-container');
+          if (canvasWrap) canvasWrap.innerHTML = '';
+          const qrWrap = clonedRoot.querySelector('#qrcode-container');
+          if (qrWrap) qrWrap.innerHTML = '';
+          const lobbyEl = clonedRoot.querySelector('#lobby-overlay');
+          if (lobbyEl) lobbyEl.classList.remove('hidden');
+          const pauseEl = clonedRoot.querySelector('#pause-overlay');
+          if (pauseEl) pauseEl.classList.add('hidden');
+          const finishEl = clonedRoot.querySelector('#finish-overlay');
+          if (finishEl) finishEl.classList.add('hidden');
+
+          const docHtml = '<!DOCTYPE html>\n' + clonedRoot.outerHTML;
+          const blob = new Blob([docHtml], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'index.html';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+        });
+      }
+
+      _getResolvedControls() {
+        if (
+          this.remoteInput.connected &&
+          Date.now() - this.remoteInput.lastPacketAt > 450 &&
+          this.remoteInput.lastPacketAt > 0
+        ) {
+          this._resetRemoteInput('手機訊號逾時');
+        }
+
+        const kbSteer = (this.keyboardInput.right ? 1 : 0) - (this.keyboardInput.left ? 1 : 0);
+        const kbPitch =
+          (this.keyboardInput.pitchUp ? 1 : 0) - (this.keyboardInput.pitchDown ? 1 : 0);
+        const hasRemote = this.remoteInput.connected;
+
+        const rawBrake =
+          this.keyboardInput.brake || (hasRemote ? this.remoteInput.brake : false);
+        const rawAccel =
+          this.keyboardInput.accelerate || (hasRemote ? this.remoteInput.accelerate : false);
+        const rawNitro =
+          this.keyboardInput.nitro || (hasRemote ? this.remoteInput.nitro : false);
+
+        const brake = rawBrake;
+        const accelerate = brake ? false : rawAccel;
+        const nitro = brake ? false : rawNitro;
+
+        const steer = kbSteer !== 0 ? kbSteer : hasRemote ? this.remoteInput.steer : 0;
+        const pitch = kbPitch !== 0 ? kbPitch : hasRemote ? this.remoteInput.pitch : 0;
+
+        return { accelerate, brake, nitro, steer, pitch };
+      }
+
+      switchCamera() {
+        const mode = this.cameraRig.toggleMode();
+        const isFirst = mode === 'first';
+        this.vehicle.setFirstPersonMode(isFirst);
+        this.el.btnHudCamera.textContent = isFirst
+          ? '1ST COCKPIT [C]'
+          : '3RD PERSON [C]';
+        this.el.cockpitReticle.classList.toggle('hidden', !isFirst);
+      }
+
+      startCountdown() {
+        this.el.lobbyOverlay.classList.add('hidden');
+        this.el.finishOverlay.classList.add('hidden');
+        this.el.pauseOverlay.classList.add('hidden');
+
+        this.physics.resetToStart();
+        this.currentLap = 1;
+        this.passedCheckpoints.clear();
+        this.raceElapsedMs = 0;
+        this.currentLapMs = 0;
+        this.bestLapMs = Infinity;
+        this.topSpeedKmh = 0;
+
+        this.raceState = 'COUNTDOWN';
+        const steps = ['3', '2', '1', 'GO!'];
+        let i = 0;
+        this.el.countdownText.textContent = steps[0];
+        this.el.countdownOverlay.classList.remove('hidden');
+        this.audio.playCountdown(false);
+
+        const timer = setInterval(() => {
+          i++;
+          if (i < steps.length) {
+            this.el.countdownText.textContent = steps[i];
+            const isGo = steps[i] === 'GO!';
+            this.audio.playCountdown(isGo);
+            if (isGo) {
+              this.raceState = 'RACING';
+            }
+          } else {
+            clearInterval(timer);
+            this.el.countdownOverlay.classList.add('hidden');
+          }
+        }, 800);
+      }
+
+      togglePause() {
+        if (this.raceState === 'RACING') {
+          this.raceState = 'PAUSED';
+          this.el.pauseOverlay.classList.remove('hidden');
+        } else if (this.raceState === 'PAUSED') {
+          this.raceState = 'RACING';
+          this.el.pauseOverlay.classList.add('hidden');
+          this.lastFrameTime = performance.now();
+        }
+      }
+
+      _formatTime(ms) {
+        if (!Number.isFinite(ms) || ms <= 0) return '--:--.--';
+        const totalSec = ms / 1000;
+        const min = Math.floor(totalSec / 60);
+        const sec = Math.floor(totalSec % 60);
+        const hun = Math.floor((ms % 1000) / 10);
+        return `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}.${String(
+          hun
+        ).padStart(2, '0')}`;
+      }
+
+      _updateLapProgress(trackSample) {
+        const t = trackSample.t;
+
+        for (const cp of this.track.checkpoints) {
+          if (Math.abs(t - cp.t) < 0.045) {
+            if (cp.id === 0 || this.passedCheckpoints.has(cp.id - 1)) {
+              this.passedCheckpoints.add(cp.id);
+            }
+          }
+        }
+
+        if (t < 0.035 && this.passedCheckpoints.size >= 5) {
+          if (this.currentLapMs > 3000 && this.currentLapMs < this.bestLapMs) {
+            this.bestLapMs = this.currentLapMs;
+          }
+
+          if (this.currentLap >= this.totalLaps) {
+            this.raceState = 'FINISHED';
+            this.audio.playLapComplete(true);
+            this._showFinishResults();
+          } else {
+            this.audio.playLapComplete(false);
+            this.currentLap++;
+            this.currentLapMs = 0;
+            this.passedCheckpoints.clear();
+          }
+        }
+      }
+
+      _showFinishResults() {
+        this.el.resTotalTime.textContent = this._formatTime(this.raceElapsedMs);
+        this.el.resBestLap.textContent = this._formatTime(this.bestLapMs);
+        this.el.resTopSpeed.textContent = `${Math.round(this.topSpeedKmh)} KM/H`;
+
+        let rank = 'C';
+        if (this.raceElapsedMs < 78000) rank = 'S';
+        else if (this.raceElapsedMs < 92000) rank = 'A';
+        else if (this.raceElapsedMs < 110000) rank = 'B';
+
+        this.el.resRating.textContent = rank;
+        this.el.finishOverlay.classList.remove('hidden');
+      }
+
+      _updateHud(telemetry, controls) {
+        const roundedSpeed = Math.round(telemetry.speedKmh);
+        this.el.hudSpeed.textContent = roundedSpeed;
+        this.el.hudSpeedBar.style.width = `${Math.min(100, (roundedSpeed / 460) * 100)}%`;
+
+        const roundedNitro = Math.round(telemetry.nitroEnergy);
+        this.el.hudNitroValue.textContent = `${roundedNitro}%`;
+        this.el.hudNitroBar.style.width = `${roundedNitro}%`;
+
+        this.el.hudLap.textContent = `${Math.min(this.currentLap, this.totalLaps)} / ${
+          this.totalLaps
+        }`;
+        this.el.hudTimer.textContent = this._formatTime(this.raceElapsedMs);
+        this.el.hudBestLap.textContent = this._formatTime(this.bestLapMs);
+
+        if (telemetry.activeZone) {
+          this.el.hudZoneAlert.textContent = telemetry.activeZone;
+          this.el.hudZoneAlert.classList.remove('hidden');
+        } else {
+          this.el.hudZoneAlert.classList.add('hidden');
+        }
+
+        this.el.telSteer.style.left = `${50 + (controls.steer || 0) * 45}%`;
+        this.el.telPitch.style.left = `${50 + (controls.pitch || 0) * 45}%`;
+        this.el.telBrake.classList.toggle('active', Boolean(controls.brake));
+        this.el.telNitro.classList.toggle(
+          'active',
+          Boolean(controls.nitro) && !controls.brake && telemetry.nitroEnergy > 1
+        );
+        this.el.telThrottle.classList.toggle(
+          'active',
+          Boolean(controls.accelerate) && !controls.brake
+        );
+      }
+
+      _loop(now) {
+        requestAnimationFrame((t) => this._loop(t));
+
+        const dt = (now - this.lastFrameTime) / 1000;
+        this.lastFrameTime = now;
+        const elapsedSec = now / 1000;
+
+        for (const ast of this.asteroids) {
+          ast.mesh.rotation.y += ast.rotSpeed * Math.min(0.05, dt);
+        }
+
+        const controls = this._getResolvedControls();
+
+        if (this.raceState === 'RACING') {
+          const dtMs = Math.min(50, dt * 1000);
+          this.raceElapsedMs += dtMs;
+          this.currentLapMs += dtMs;
+
+          const telemetry = this.physics.update(dt, controls);
+          this.topSpeedKmh = Math.max(this.topSpeedKmh, telemetry.speedKmh);
+          this._updateLapProgress(telemetry.trackSample);
+
+          if (telemetry.isNitroActive) {
+            this.audio.playBoostTrigger();
+          }
+          this.audio.updateEngine(
+            this.physics.forwardSpeed / this.physics.baseMaxSpeed,
+            telemetry.isNitroActive,
+            telemetry.isBraking,
+            true
+          );
+
+          this.vehicle.updateVisuals(this.physics, telemetry, elapsedSec);
+          this.cameraRig.update(dt, this.physics, telemetry, elapsedSec);
+          this._updateHud(telemetry, controls);
+          this.minimap.render(
+            this.physics.position,
+            this.physics.heading,
+            telemetry.trackSample,
+            telemetry.isNitroActive
+          );
+
+          if (now - this._lastTelemetryPush > 66 && this.link) {
+            this._lastTelemetryPush = now;
+            this.link.send('telemetry', {
+              speedKmh: telemetry.speedKmh,
+              nitro: telemetry.nitroEnergy,
+              raceState: this.raceState
+            });
+          }
+        } else if (this.raceState !== 'PAUSED') {
+          const idleTelemetry = {
+            speedKmh: 0,
+            nitroEnergy: this.physics.nitroEnergy,
+            isNitroActive: false,
+            isBraking: false,
+            activeZone: null
+          };
+          this.audio.updateEngine(0, false, false, false);
+          this.vehicle.updateVisuals(this.physics, idleTelemetry, elapsedSec);
+          this.cameraRig.update(dt, this.physics, idleTelemetry, elapsedSec);
+          this._updateHud(idleTelemetry, controls);
+          this.minimap.render(
+            this.physics.position,
+            this.physics.heading,
+            this.track.samples[0],
+            false
+          );
+
+          if (now - this._lastTelemetryPush > 200 && this.link) {
+            this._lastTelemetryPush = now;
+            this.link.send('telemetry', {
+              speedKmh: 0,
+              nitro: this.physics.nitroEnergy,
+              raceState: this.raceState
+            });
+          }
+        }
+
+        this.renderer.render(this.scene, this.camera);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (IS_CONTROLLER_MODE) {
+        new SmartphoneControllerApp();
+      } else {
+        new NebulaRushStandalone();
+      }
+    });
+  </script>
+
+</body></html>
