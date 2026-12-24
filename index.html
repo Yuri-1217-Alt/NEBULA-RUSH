@@ -1913,7 +1913,13 @@
                 { urls: 'stun:stun1.l.google.com:19302' },
                 { urls: 'stun:stun2.l.google.com:19302' },
                 { urls: 'stun:stun.cloudflare.com:3478' },
-                { urls: 'stun:global.stun.twilio.com:3478' }
+                { urls: 'stun:global.stun.twilio.com:3478' },
+                // TURN 中繼 (PeerJS 預設)：手機與電腦無法直連時 (例如 4G/5G、校園網路) 改走中繼
+                {
+                  urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'],
+                  username: 'peerjs',
+                  credential: 'peerjsp'
+                }
               ]
             }
           };
@@ -2309,6 +2315,7 @@
           }
 
           this.link = new DualDeviceLink('controller', this.roomCode);
+          let dialCount = 0;
 
           this.link.on('peer:status', ({ state, reason }) => {
             if (this.link && this.link.isConnected) return;
@@ -2317,6 +2324,9 @@
                 reason === 'loading-sdk' ? '載入元件...' : '連雲端中...';
             } else if (state === 'dialing') {
               this.el.connLabel.textContent = '配對中...';
+              if (++dialCount >= 2) {
+                this._showToast('配對逾時：請確認手機與電腦在同一個 Wi-Fi，電腦遊戲頁面保持開啟', 'warn', 6000);
+              }
             } else if (state === 'peer-unavailable') {
               this.el.connLabel.textContent = '找不到房間';
               this._showToast('找不到房間 ' + this.roomCode + '，請確認電腦已開啟且房間代碼正確', 'warn', 4000);
@@ -2356,7 +2366,14 @@
               this.el.connDot.className = 'status-dot green';
               this.el.connLabel.textContent = '已連線';
             }
+            const prevRaceState = this.telemetry.raceState;
             this.telemetry = Object.assign({}, this.telemetry, data);
+            // 起跑瞬間以當下握姿為 0°
+            if (prevRaceState === 'COUNTDOWN' && data.raceState === 'RACING') {
+              this.gyro.needsZero = true;
+              this.gyro.steer = 0;
+              this.gyro.pitch = 0;
+            }
             this.el.speedVal.textContent = Math.round(data.speedKmh || 0);
             const pct = Math.max(0, Math.min(100, Math.round(data.nitro == null ? 100 : data.nitro)));
             this.el.nitroPct.textContent = pct + '%';
@@ -2401,6 +2418,7 @@
               this.activePointers.set(e.pointerId, name);
               this._recomputeTouches();
               this._transmit();
+              this._explainIdlePress();
             });
 
             const release = (e) => {
@@ -2432,6 +2450,15 @@
               this._connectRoom(this.roomCode);
             }
           });
+        }
+
+        // 按了但電腦端不會有動作時，直接告訴玩家原因
+        _explainIdlePress() {
+          if (!this.link || !this.link.isConnected) {
+            this._showToast('尚未連上電腦，請讓手機與電腦使用同一個 Wi-Fi，並重新掃描 QR Code', 'warn', 3200);
+          } else if (this.telemetry.raceState === 'LOBBY') {
+            this._showToast('已連線！請先按上方「開始比賽」', 'info', 2200);
+          }
         }
 
         _recomputeTouches() {
@@ -2516,7 +2543,8 @@
           this.el.btnStartRace.addEventListener('click', () => {
             if (!this.link || !this.link.isConnected) {
               this._showToast('尚未連上電腦，請先確認房間狀態為「已連線」', 'warn', 3200);
-              if (this.roomCode) {
+              // 配對進行中不要重建連線，否則每按一次就從頭開始
+              if (this.roomCode && !this.link) {
                 this._connectRoom(this.roomCode);
               }
               return;
@@ -2699,29 +2727,31 @@
             this._showToast(okMsg, 'success', 2600);
           }
 
-          const beta = ev.beta;
-          let gamma = ev.gamma;
-          if (Math.abs(beta) > 90) {
-            gamma = gamma >= 0 ? 180 - gamma : -180 - gamma;
-          }
+          // 由重力方向計算角度。直接使用 beta / gamma 時，手機接近直立會突然跳 180°
+          const toRad = Math.PI / 180;
+          const beta = ev.beta * toRad;
+          const gamma = ev.gamma * toRad;
+          const upX = -Math.cos(beta) * Math.sin(gamma);
+          const upY = Math.sin(beta);
+          const upZ = Math.cos(beta) * Math.cos(gamma);
 
+          // 換算到目前螢幕方向的座標
           const rot = this._getScreenRotation();
-          let steerDeg = 0;
-          let pitchDeg = 0;
-
+          let sx = upX;
+          let sy = upY;
           if (rot === 90) {
-            steerDeg = beta;
-            pitchDeg = gamma;
+            sx = -upY;
+            sy = upX;
           } else if (rot === 270) {
-            steerDeg = -beta;
-            pitchDeg = -gamma;
+            sx = upY;
+            sy = -upX;
           } else if (rot === 180) {
-            steerDeg = -gamma;
-            pitchDeg = -beta;
-          } else {
-            steerDeg = gamma;
-            pitchDeg = beta;
+            sx = -upX;
+            sy = -upY;
           }
+
+          const steerDeg = Math.asin(Math.max(-1, Math.min(1, -sx))) / toRad;
+          const pitchDeg = Math.atan2(upZ, sy) / toRad;
 
           if (this.gyro.needsZero) {
             this.gyro.zeroSteer = steerDeg;
@@ -2730,7 +2760,8 @@
           }
 
           const targetSteer = this._shapeAxis(steerDeg - this.gyro.zeroSteer);
-          const targetPitch = this._shapeAxis(-(pitchDeg - this.gyro.zeroPitch));
+          const pitchDelta = ((pitchDeg - this.gyro.zeroPitch + 540) % 360) - 180;
+          const targetPitch = this._shapeAxis(-pitchDelta);
 
           const alpha = Math.max(0.05, Math.min(0.95, this.gyro.smoothing));
           this.gyro.steer += (targetSteer - this.gyro.steer) * alpha;
@@ -2994,7 +3025,10 @@
             const nextT = (t + 0.01) % 1;
             const nextTangent = this.curve.getTangentAt(nextT).normalize();
             const turnCurvature = tangent.clone().cross(nextTangent).y;
-            const bankAngle = THREE.MathUtils.clamp(-turnCurvature * 14, -0.26, 0.26);
+            // 起跑線前後保持 0° 水平，之後才逐漸加入彎道傾角
+            const startDistance = Math.min(t, 1 - t);
+            const startEase = THREE.MathUtils.smoothstep(startDistance, 0.03, 0.08);
+            const bankAngle = THREE.MathUtils.clamp(-turnCurvature * 14, -0.26, 0.26) * startEase;
 
             this.samples.push({
               index: i,
@@ -4806,6 +4840,10 @@
             this.el.hudZoneAlert.classList.add('hidden');
           }
 
+          this._updateInputIndicators(controls, nitro);
+        }
+
+        _updateInputIndicators(controls, nitro) {
           this.el.telSteer.style.left = (50 + (controls.steer || 0) * 45) + '%';
           this.el.telPitch.style.left = (50 + (controls.pitch || 0) * 45) + '%';
           this.el.telBrake.classList.toggle('active', Boolean(controls.brake));
@@ -4863,6 +4901,7 @@
             this.cameraRig.update(dt, this.physics, idleTelemetry, elapsedSec);
             this.minimap.render(this.physics.position, this.physics.heading, false);
             this.audio.updateEngine(0, false, false);
+            this._updateInputIndicators(controls, this.physics.nitroEnergy);
 
             if (now - this._lastTelemetryPush > 220) {
               this._lastTelemetryPush = now;
