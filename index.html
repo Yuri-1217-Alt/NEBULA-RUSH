@@ -1041,7 +1041,7 @@
     }
 
     .zone-brake {
-      width: 25%;
+      width: 50%;
       background: linear-gradient(180deg, #3b0810 0%, #6b0f1c 100%);
       border-right: 2px solid #ff2a4b;
       color: #ffd6dc;
@@ -1054,7 +1054,7 @@
     }
 
     .zone-nitro {
-      width: 25%;
+      width: 50%;
       background: linear-gradient(180deg, #052236 0%, #093d61 100%);
       border-right: 2px solid #00f3ff;
       color: #ccfaff;
@@ -1079,18 +1079,6 @@
     .zone-nitro.depleted {
       opacity: 0.45;
       filter: grayscale(0.7);
-    }
-
-    .zone-accelerate {
-      width: 50%;
-      background: linear-gradient(180deg, #3d2204 0%, #7a4208 100%);
-      color: #ffedd6;
-    }
-
-    .zone-accelerate.pressed {
-      background: linear-gradient(180deg, #d97706 0%, #ffbe0b 100%);
-      box-shadow: inset 0 0 42px rgba(255, 255, 255, 0.48);
-      color: #1a0d00;
     }
 
     .zone-content {
@@ -1445,7 +1433,7 @@
           <div class="bar-track nitro-track">
             <div id="hud-nitro-bar" class="bar-fill nitro-fill" style="width: 100%"></div>
           </div>
-          <div class="nitro-hint">Shift 或手機中間藍色區域啟動推進</div>
+          <div class="nitro-hint">Shift 或手機右側藍色區域啟動推進</div>
         </div>
       </footer>
     </div>
@@ -1508,9 +1496,9 @@
               <ul class="control-guide">
                 <li><strong>握法：</strong>手機橫向直立、螢幕面向自己，像方向盤左右旋轉來轉彎</li>
                 <li><strong>往前傾 / 回到垂直：</strong>前傾加速，垂直煞車（需啟用陀螺儀）</li>
-                <li><strong>手機左 25% 紅區：</strong>煞車（最高優先權，立即中斷加速與氮氣）</li>
-                <li><strong>手機中 25% 藍區：</strong>氮氣推進（可與加速同時按住）</li>
-                <li><strong>手機右 50% 黃區：</strong>加速前進（另附可開關的左右方向鍵）</li>
+                <li><strong>手機左半紅區：</strong>煞車（最高優先權，立即中斷加速與氮氣）</li>
+                <li><strong>手機右半藍區：</strong>氮氣推進（前傾加速時按住）</li>
+                <li><strong>左右方向鍵：</strong>備用轉向，可開關</li>
                 <li><strong>電腦鍵盤備援：</strong>WASD / 方向鍵、Shift 氮氣、Q/E 俯仰、C 切換視角、R 重置、ESC 暫停</li>
               </ul>
             </div>
@@ -1658,16 +1646,6 @@
         </div>
       </section>
 
-      <section id="ctrl-zone-accel" class="touch-zone zone-accelerate" data-zone="accelerate">
-        <div class="zone-content">
-          <svg class="zone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-            <polyline points="17 11 12 6 7 11" />
-            <polyline points="17 18 12 13 7 18" />
-          </svg>
-          <span class="zone-label">加速</span>
-          <span class="zone-sub">ACCELERATE</span>
-        </div>
-      </section>
     </main>
 
     <!-- Gyroscope Prompt (shown when the sensor is not running) -->
@@ -1677,7 +1655,7 @@
         <h2>陀螺儀尚未開啟</h2>
         <p id="ctrl-gyro-prompt-msg">開啟後用手機傾斜操控：直立煞車、前傾加速、左右旋轉轉向。</p>
         <button id="btn-prompt-gyro" class="ctrl-btn-action highlight" type="button">一鍵開啟陀螺儀</button>
-        <button id="btn-prompt-skip" class="ctrl-btn-action" type="button">先不用，改用觸控按鍵</button>
+        <button id="btn-prompt-skip" class="ctrl-btn-action" type="button">稍後再開 (未開啟前無法前進)</button>
       </div>
     </div>
 
@@ -2251,7 +2229,6 @@
             zoneNitro: document.getElementById('ctrl-zone-nitro'),
             nitroFill: document.getElementById('ctrl-nitro-fill'),
             nitroPct: document.getElementById('ctrl-nitro-pct'),
-            zoneAccel: document.getElementById('ctrl-zone-accel'),
             settingsModal: document.getElementById('ctrl-settings-modal'),
             btnCloseSettings: document.getElementById('btn-ctrl-close-settings'),
             btnModalGyro: document.getElementById('btn-modal-gyro'),
@@ -2328,7 +2305,7 @@
           this._setGyroButtonsState('idle');
           this.el.btnModalGyro.textContent = '1. 啟用陀螺儀';
           this._recomputeTouches();
-          this._showToast('陀螺儀已關閉，改用觸控按鍵', 'info', 2000);
+          this._showToast('陀螺儀已關閉，需開啟才能前進', 'info', 2000);
         }
 
         _setGyroButtonsState(state) {
@@ -2455,7 +2432,6 @@
           const zones = [
             this.el.zoneBrake,
             this.el.zoneNitro,
-            this.el.zoneAccel,
             this.el.padLeft,
             this.el.padRight
           ];
@@ -2533,7 +2509,6 @@
 
           this.el.zoneBrake.classList.toggle('pressed', brake);
           this.el.zoneNitro.classList.toggle('pressed', nitro && !brake && this.telemetry.nitro > 1);
-          this.el.zoneAccel.classList.toggle('pressed', accelerate && !brake);
           this.el.padLeft.classList.toggle('pressed', steerLeft);
           this.el.padRight.classList.toggle('pressed', steerRight);
         }
@@ -2671,7 +2646,7 @@
 
         _enableGyroscopeSync() {
           if (!('DeviceOrientationEvent' in window)) {
-            const msg = '此裝置或瀏覽器不支援陀螺儀感測器，請使用螢幕左右方向鍵。';
+            const msg = '此裝置或瀏覽器不支援陀螺儀感測器，無法用手機控制前進。';
             this.el.diagMsg.textContent = msg;
             this._showToast(msg, 'error', 4200);
             this._setGyroButtonsState('nodata');
@@ -2858,10 +2833,8 @@
           const tilt = this.gyro.active && this._gyroHasData;
           const brake =
             this.rawButtons.brake ||
-            (tilt && !this.gyro.leanForward && !this.rawButtons.accelerate);
-          const accelerate = brake
-            ? false
-            : this.rawButtons.accelerate || (tilt && this.gyro.leanForward);
+            (tilt && !this.gyro.leanForward);
+          const accelerate = !brake && tilt && this.gyro.leanForward;
           const nitro = brake || this.telemetry.nitro <= 1 ? false : this.rawButtons.nitro;
 
           const padSteer =
@@ -2869,7 +2842,6 @@
           const steer = padSteer !== 0 ? padSteer : this.gyro.active ? this.gyro.steer : 0;
           const pitch = 0; // 前後傾斜已用於油門，機身俯仰保持水平
           this.el.zoneBrake.classList.toggle('pressed', brake);
-          this.el.zoneAccel.classList.toggle('pressed', accelerate);
 
           const payload = {
             accelerate,
