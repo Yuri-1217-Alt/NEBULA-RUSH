@@ -1506,8 +1506,8 @@
             <div>
               <div class="section-tag" style="margin-bottom: 10px">2. 操作與賽道系統</div>
               <ul class="control-guide">
-                <li><strong>手機傾斜左右：</strong>飛船轉向與側傾（支援水平歸零與靈敏度調整）</li>
-                <li><strong>手機前傾 / 後仰：</strong>機頭俯仰（飛躍金色跳台騰空時可調整滯空姿態）</li>
+                <li><strong>握法：</strong>手機橫向直立、螢幕面向自己，像方向盤左右旋轉來轉彎</li>
+                <li><strong>往前傾 / 回到垂直：</strong>前傾加速，垂直煞車（需啟用陀螺儀）</li>
                 <li><strong>手機左 25% 紅區：</strong>煞車（最高優先權，立即中斷加速與氮氣）</li>
                 <li><strong>手機中 25% 藍區：</strong>氮氣推進（可與加速同時按住）</li>
                 <li><strong>手機右 50% 黃區：</strong>加速前進（另附可開關的左右方向鍵）</li>
@@ -1612,7 +1612,7 @@
         <div class="numeric-mini">
           <span>SPD <strong id="ctrl-speed-val">0</strong></span>
           <span>STR <strong id="ctrl-steer-val">0%</strong></span>
-          <span>PCH <strong id="ctrl-pitch-val">0%</strong></span>
+          <span>油門 <strong id="ctrl-pitch-val">--</strong></span>
         </div>
       </div>
 
@@ -1669,6 +1669,17 @@
         </div>
       </section>
     </main>
+
+    <!-- Gyroscope Prompt (shown when the sensor is not running) -->
+    <div id="ctrl-gyro-prompt" class="ctrl-modal-overlay hidden">
+      <div class="rotate-card">
+        <div class="rotate-icon">🧭</div>
+        <h2>陀螺儀尚未開啟</h2>
+        <p id="ctrl-gyro-prompt-msg">開啟後用手機傾斜操控：直立煞車、前傾加速、左右旋轉轉向。</p>
+        <button id="btn-prompt-gyro" class="ctrl-btn-action highlight" type="button">一鍵開啟陀螺儀</button>
+        <button id="btn-prompt-skip" class="ctrl-btn-action" type="button">先不用，改用觸控按鍵</button>
+      </div>
+    </div>
 
     <!-- Motion Sensor Calibration & Manual Room Settings Modal -->
     <div id="ctrl-settings-modal" class="ctrl-modal-overlay hidden">
@@ -2182,9 +2193,10 @@
 
           this.gyro = {
             active: false,
-            needsZero: true,
+            needsZero: false,
             zeroSteer: 0,
-            zeroPitch: -45,
+            zeroPitch: 0,
+            leanForward: false,
             sensitivity: 1.2,
             deadZone: 3.0,
             maxTilt: 35.0,
@@ -2197,6 +2209,7 @@
           this._bindTouchZones();
           this._bindControls();
           this._checkPortrait();
+          this._detectGyro();
 
           if (this.roomCode) {
             this._connectRoom(this.roomCode);
@@ -2245,6 +2258,10 @@
             btnModalResetGyro: document.getElementById('btn-modal-reset-gyro'),
             btnModalZero: document.getElementById('btn-modal-zero'),
             diagMsg: document.getElementById('ctrl-diag-msg'),
+            gyroPrompt: document.getElementById('ctrl-gyro-prompt'),
+            gyroPromptMsg: document.getElementById('ctrl-gyro-prompt-msg'),
+            btnPromptGyro: document.getElementById('btn-prompt-gyro'),
+            btnPromptSkip: document.getElementById('btn-prompt-skip'),
             rngSens: document.getElementById('rng-sens'),
             lblSens: document.getElementById('lbl-sens'),
             rngDeadzone: document.getElementById('rng-deadzone'),
@@ -2262,6 +2279,9 @@
         }
 
         _showToast(message, variant, durationMs) {
+          if ((variant === 'error' || variant === 'warn') && /陀螺儀/.test(message) && this.el.gyroPromptMsg) {
+            this.el.gyroPromptMsg.textContent = message;
+          }
           if (!this.el.toast) return;
           this.el.toast.textContent = message;
           this.el.toast.className = 'ctrl-toast ' + (variant || 'info');
@@ -2269,6 +2289,46 @@
           this._toastTimer = setTimeout(() => {
             this.el.toast.classList.add('hidden');
           }, durationMs || 3400);
+        }
+
+        // 進入頁面時偵測：感測器已有資料就直接啟用，否則彈出開啟視窗
+        // (iOS 規定必須由玩家點擊才能授權，無法自動開啟)
+        _detectGyro() {
+          let found = false;
+          const probe = (ev) => {
+            if (ev.beta !== null && ev.gamma !== null) found = true;
+          };
+          window.addEventListener('deviceorientation', probe);
+          setTimeout(() => {
+            window.removeEventListener('deviceorientation', probe);
+            if (this.gyro.active) return;
+            if (found) {
+              this._enableGyroscopeSync();
+            } else {
+              this.el.gyroPrompt.classList.remove('hidden');
+            }
+          }, 800);
+        }
+
+        _toggleGyro() {
+          if (this.gyro.active && this._gyroHasData) {
+            this._disableGyro();
+          } else {
+            this._enableGyroscopeSync();
+          }
+        }
+
+        _disableGyro() {
+          window.removeEventListener('deviceorientation', this._boundGyroHandler, true);
+          window.removeEventListener('deviceorientationabsolute', this._boundGyroHandler, true);
+          clearTimeout(this._gyroWatchdogTimer);
+          this.gyro.active = false;
+          this._gyroHasData = false;
+          this._resetNeutral();
+          this._setGyroButtonsState('idle');
+          this.el.btnModalGyro.textContent = '1. 啟用陀螺儀';
+          this._recomputeTouches();
+          this._showToast('陀螺儀已關閉，改用觸控按鍵', 'info', 2000);
         }
 
         _setGyroButtonsState(state) {
@@ -2290,7 +2350,7 @@
           apply(
             this.el.btnModalGyro,
             '1. 啟用陀螺儀',
-            state === 'active' ? '✓ 陀螺儀運作中' : '1. 重試啟用陀螺儀'
+            state === 'active' ? '✓ 運作中 (點擊關閉)' : '1. 重試啟用陀螺儀'
           );
         }
 
@@ -2366,14 +2426,7 @@
               this.el.connDot.className = 'status-dot green';
               this.el.connLabel.textContent = '已連線';
             }
-            const prevRaceState = this.telemetry.raceState;
             this.telemetry = Object.assign({}, this.telemetry, data);
-            // 起跑瞬間以當下握姿為 0°
-            if (prevRaceState === 'COUNTDOWN' && data.raceState === 'RACING') {
-              this.gyro.needsZero = true;
-              this.gyro.steer = 0;
-              this.gyro.pitch = 0;
-            }
             this.el.speedVal.textContent = Math.round(data.speedKmh || 0);
             const pct = Math.max(0, Math.min(100, Math.round(data.nitro == null ? 100 : data.nitro)));
             this.el.nitroPct.textContent = pct + '%';
@@ -2509,8 +2562,16 @@
           );
 
           const handleEnableGyroClick = () => {
-            this._enableGyroscopeSync();
+            this._toggleGyro();
           };
+
+          this.el.btnPromptGyro.addEventListener('click', () => {
+            this.el.gyroPromptMsg.textContent = '正在開啟陀螺儀...';
+            this._enableGyroscopeSync();
+          });
+          this.el.btnPromptSkip.addEventListener('click', () => {
+            this.el.gyroPrompt.classList.add('hidden');
+          });
 
           this.el.btnEnableGyro.addEventListener('click', handleEnableGyroClick);
           this.el.btnModalGyro.addEventListener('click', handleEnableGyroClick);
@@ -2528,7 +2589,7 @@
             this.gyro.needsZero = true;
             this.gyro.steer = 0;
             this.gyro.pitch = 0;
-            const msg = '已將目前手機握持角度設為水平基準 (0°, 0°)。';
+            const msg = '已將目前握姿設為中立位置。';
             this.el.diagMsg.textContent = msg;
             this._showToast(msg, 'success', 2000);
           };
@@ -2603,7 +2664,7 @@
 
           window.addEventListener('resize', () => this._checkPortrait());
           window.addEventListener('orientationchange', () => {
-            this.gyro.needsZero = true;
+            this._resetNeutral();
             this._checkPortrait();
           });
         }
@@ -2627,7 +2688,7 @@
 
           const startSensorListeners = () => {
             this.gyro.active = true;
-            this.gyro.needsZero = true;
+            this._resetNeutral();
             this._gyroHasData = false;
             this._usingAbsoluteGyro = false;
 
@@ -2722,7 +2783,8 @@
               this._gyroWatchdogTimer = null;
             }
             this._setGyroButtonsState('active');
-            const okMsg = '✓ 陀螺儀體感方向盤已啟動！左右傾斜即可控制飛船轉向。';
+            this.el.gyroPrompt.classList.add('hidden');
+            const okMsg = '✓ 已啟動！手機直立＝煞車，往前傾＝加速，左右旋轉＝轉向';
             this.el.diagMsg.textContent = okMsg;
             this._showToast(okMsg, 'success', 2600);
           }
@@ -2760,15 +2822,23 @@
           }
 
           const targetSteer = this._shapeAxis(steerDeg - this.gyro.zeroSteer);
-          const pitchDelta = ((pitchDeg - this.gyro.zeroPitch + 540) % 360) - 180;
-          const targetPitch = this._shapeAxis(-pitchDelta);
+          // 上緣往前傾 (遠離自己) 超過 15° 加速；回到 8° 以內煞車
+          const lean = ((pitchDeg - this.gyro.zeroPitch + 540) % 360) - 180;
+          this.gyro.leanForward = lean > (this.gyro.leanForward ? 8 : 15);
 
           const alpha = Math.max(0.05, Math.min(0.95, this.gyro.smoothing));
           this.gyro.steer += (targetSteer - this.gyro.steer) * alpha;
-          this.gyro.pitch += (targetPitch - this.gyro.pitch) * alpha;
 
           if (Math.abs(this.gyro.steer) < 0.003) this.gyro.steer = 0;
-          if (Math.abs(this.gyro.pitch) < 0.003) this.gyro.pitch = 0;
+        }
+
+        // 中立握法：手機橫向直立、螢幕面向自己
+        _resetNeutral() {
+          this.gyro.needsZero = false;
+          this.gyro.zeroSteer = 0;
+          this.gyro.zeroPitch = 0;
+          this.gyro.steer = 0;
+          this.gyro.leanForward = false;
         }
 
         _shapeAxis(deltaDeg) {
@@ -2785,14 +2855,21 @@
         }
 
         _transmit() {
-          const brake = this.rawButtons.brake;
-          const accelerate = brake ? false : this.rawButtons.accelerate;
+          const tilt = this.gyro.active && this._gyroHasData;
+          const brake =
+            this.rawButtons.brake ||
+            (tilt && !this.gyro.leanForward && !this.rawButtons.accelerate);
+          const accelerate = brake
+            ? false
+            : this.rawButtons.accelerate || (tilt && this.gyro.leanForward);
           const nitro = brake || this.telemetry.nitro <= 1 ? false : this.rawButtons.nitro;
 
           const padSteer =
             (this.rawButtons.steerRight ? 1 : 0) - (this.rawButtons.steerLeft ? 1 : 0);
           const steer = padSteer !== 0 ? padSteer : this.gyro.active ? this.gyro.steer : 0;
-          const pitch = this.gyro.active ? this.gyro.pitch : 0;
+          const pitch = 0; // 前後傾斜已用於油門，機身俯仰保持水平
+          this.el.zoneBrake.classList.toggle('pressed', brake);
+          this.el.zoneAccel.classList.toggle('pressed', accelerate);
 
           const payload = {
             accelerate,
@@ -2808,9 +2885,8 @@
           }
 
           const steerPct = Math.round(steer * 100);
-          const pitchPct = Math.round(pitch * 100);
           this.el.steerVal.textContent = (steerPct > 0 ? '+' : '') + steerPct + '%';
-          this.el.pitchVal.textContent = (pitchPct > 0 ? '+' : '') + pitchPct + '%';
+          this.el.pitchVal.textContent = !tilt ? '--' : accelerate ? '加速' : brake ? '煞車' : '--';
           this.el.steerDot.style.left = (50 + steer * 40) + '%';
           this.el.steerDot.style.top = (50 - pitch * 40) + '%';
           this.el.horizonLine.style.transform = 'rotate(' + (steer * 28) + 'deg)';
