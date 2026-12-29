@@ -3294,36 +3294,46 @@ window.NebulaShared = {
           };
         }
 
-        projectPosition(pos) {
-          let bestSample = this.samples[0];
-          let bestDistSq = Infinity;
-
-          for (let i = 0; i < this.samples.length; i++) {
-            const dSq = pos.distanceToSquared(this.samples[i].point);
-            if (dSq < bestDistSq) {
-              bestDistSq = dSq;
-              bestSample = this.samples[i];
+        projectPosition(pos, branch = 'main') {
+          // Nearest sample per road, ignoring decks more than 4.5 units above the craft
+          const nearest = (list) => {
+            let best = null, bestSq = Infinity;
+            for (const s of list) {
+              if (s.point.y - pos.y > 4.5) continue;
+              const d = pos.distanceToSquared(s.point);
+              if (d < bestSq) { bestSq = d; best = s; }
             }
-          }
-
-          for (let i = 0; i < this.shortcutSamples.length; i++) {
-            const dSq = pos.distanceToSquared(this.shortcutSamples[i].point);
-            if (dSq < bestDistSq) {
-              bestDistSq = dSq;
-              bestSample = this.shortcutSamples[i];
-            }
-          }
-
-          const offset = pos.clone().sub(bestSample.point);
-          const lateralOffset = offset.dot(bestSample.right);
-          const heightAboveDeck = offset.dot(bestSample.normal);
-
-          return {
-            sample: bestSample,
-            lateralOffset,
-            heightAboveDeck,
-            distance: Math.sqrt(bestDistSq)
+            if (!best) return null;
+            const offset = pos.clone().sub(best.point);
+            return {
+              sample: best,
+              lateralOffset: offset.dot(best.right),
+              heightAboveDeck: offset.dot(best.normal),
+              along: offset.dot(best.tangent),
+              distance: Math.sqrt(bestSq)
+            };
           };
+          const roads = { main: nearest(this.samples), shortcut: nearest(this.shortcutSamples) };
+          const otherName = branch === 'main' ? 'shortcut' : 'main';
+          let cur = roads[branch], other = roads[otherName], name = branch;
+          const score = (r) => Math.abs(r.lateralOffset) / (r.sample.width * 0.5);
+          const pastEnd = (r) => r && r.sample.isShortcut && Math.abs(r.along) > 3 &&
+            (r.sample.index === 0 || r.sample.index === this.shortcutSamples.length - 1);
+          // Change roads only where the decks actually meet (same height)
+          if (!cur || (other && !pastEnd(other) && (pastEnd(cur) || (score(other) < 1 &&
+              score(other) < score(cur) - 0.25 &&
+              Math.abs(other.sample.point.y - cur.sample.point.y) < 2.5)))) {
+            if (other) { cur = other; name = otherName; }
+          }
+          if (!cur) { // far below every road: plain nearest, so respawn still works
+            const s = this.samples.reduce((a, b) =>
+              pos.distanceToSquared(b.point) < pos.distanceToSquared(a.point) ? b : a);
+            const offset = pos.clone().sub(s.point);
+            cur = { sample: s, lateralOffset: offset.dot(s.right),
+              heightAboveDeck: offset.dot(s.normal), distance: offset.length() };
+            name = 'main';
+          }
+          return Object.assign(cur, { branch: name });
         }
       }
 
@@ -3495,10 +3505,12 @@ window.NebulaShared = {
           this.isNitroActive = false;
           this.isBraking = false;
           this.activeZone = null;
+          this.branch = 'main';
+          this.refillArmed = false;
         }
 
         respawnOnTrack() {
-          const proj = this.track.projectPosition(this.position);
+          const proj = this.track.projectPosition(this.position, this.branch);
           const safeSample = proj.sample;
           this.position.copy(safeSample.point).add(new THREE.Vector3(0, 1.8, 0));
           this.heading = Math.atan2(-safeSample.tangent.x, -safeSample.tangent.z);
@@ -3528,8 +3540,8 @@ if (wantNitro && this.nitroEnergy > 0.5 && (accelerate || t > 0 || this.forwardS
   this.isNitroActive = false;
   this.nitroEnergy = Math.min(100, this.nitroEnergy + 5.5 * clampedDt);
 }
-const inBoostTunnel = this.track.projectPosition(this.position).sample.isBoostTunnel && this.grounded;
-if (inBoostTunnel) this.nitroEnergy = Math.min(100, this.nitroEnergy + 38 * clampedDt);
+const inBoostTunnel = this.track.projectPosition(this.position, this.branch).sample.isBoostTunnel && this.grounded;
+if (inBoostTunnel) this.nitroEnergy = 100;
 
 let v = this.forwardSpeed;
 const drag = (14 + Math.abs(v) * 0.16) * clampedDt;
@@ -3566,7 +3578,8 @@ const speedFactor = THREE.MathUtils.clamp(
           );
           this.position.addScaledVector(forwardDir, this.forwardSpeed * clampedDt);
 
-          const postProj = this.track.projectPosition(this.position);
+          const postProj = this.track.projectPosition(this.position, this.branch);
+          this.branch = postProj.branch;
           const sample = postProj.sample;
           const hoverRideHeight = 1.35;
           const targetGroundY = sample.point.y + hoverRideHeight;
@@ -3628,6 +3641,18 @@ const speedFactor = THREE.MathUtils.clamp(
           if (this.position.y < sample.point.y - 38 || postProj.distance > 95) {
             this.respawnOnTrack();
           }
+
+          // Start/finish refill: forward crossing only, once per lap (re-armed half a lap later)
+          const start = this.track.samples[0];
+          const rel = this.position.clone().sub(start.point);
+          const along = rel.dot(start.tangent);
+          if (sample.t > 0.4 && sample.t < 0.9) this.refillArmed = true;
+          if (this.refillArmed && this.lastAlong < 0 && along >= 0 &&
+              Math.abs(rel.dot(start.right)) < 14 && Math.abs(rel.y) < 8) {
+            this.nitroEnergy = 100;
+            this.refillArmed = false;
+          }
+          this.lastAlong = along;
 
           const slopePitch = Math.asin(THREE.MathUtils.clamp(sample.tangent.y, -0.5, 0.5));
           const maxUserPitch = this.grounded ? 0.18 : 0.44;
@@ -3986,6 +4011,7 @@ const speedFactor = THREE.MathUtils.clamp(
               { position: new THREE.Vector3(-480, 140, 560), radius: 80 }     // moon
             ]
           });
+          this.addAsteroids();
           this.cameraRig = new CameraRig(this.camera);
           this.minimap = new MinimapRenderer(this.el.minimapCanvas, this.track);
 
@@ -4382,6 +4408,64 @@ this.link.on('action', ({ name, reason }) => {
 
       // STEP 4: GPU-instanced distant rock field. Scenery only: no collision, no per-frame work.
       // Called once from the constructor, sized to the track.
+      addAsteroids() {
+        const geos = [1, 2, 3].map((seed) => this.makeRockGeometry(seed));
+        geos.forEach((g) => g.computeBoundingSphere());
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0x4a5678, roughness: 0.85, metalness: 0.25, vertexColors: true, flatShading: true
+        });
+        const road = this.track.samples.concat(this.track.shortcutSamples);
+        const pick = (a, b) => a + Math.random() * (b - a);
+        const spin = () => pick(0.5, 1.5) * (Math.random() < 0.5 ? -1 : 1);
+        for (let tries = 0; this.asteroids.length < 90 && tries < 4000; tries++) {
+          const geo = geos[tries % 3];
+          const size = pick(3, 13);
+          const r = pick(100, 660), y = pick(-80, 110), bob = 6;
+          const radius = geo.boundingSphere.center.length() + geo.boundingSphere.radius * size;
+          // The WHOLE orbit (incl. bob) must clear every road sample, so it can never cross
+          const clear = road.every((s) => Math.hypot(
+            Math.hypot(s.point.x - 180, s.point.z) - r, s.point.y - y
+          ) > s.width / 2 + radius + 15 + bob + 2);
+          if (!clear) continue;
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.scale.set(size, size * 0.78, size * 0.9);
+          this.scene.add(mesh);
+          const a = {
+            mesh, r, y, bob, angle: pick(0, 6.28),
+            orbit: pick(20, 45) / r * (this.asteroids.length % 2 ? 1 : -1), // 20-45 units/s
+            spin: [spin(), spin(), spin()]
+          };
+          this.asteroids.push(a);
+        }
+        this.animateRocks(0, 0);
+      }
+
+      animateRocks(dt, time) {
+        for (const a of this.asteroids) {
+          a.angle += a.orbit * dt;
+          a.mesh.position.set(180 + Math.cos(a.angle) * a.r,
+            a.y + Math.sin(time * 0.8 + a.r) * a.bob, Math.sin(a.angle) * a.r);
+          a.mesh.rotation.x += a.spin[0] * dt;
+          a.mesh.rotation.y += a.spin[1] * dt;
+          a.mesh.rotation.z += a.spin[2] * dt;
+        }
+        if (!this.distantRocks || !dt) return;
+        const d = this.dummy || (this.dummy = new THREE.Object3D());
+        this.distantRocks.children.forEach((mesh, k) => {
+          mesh.rotation.y += (k % 2 ? -1 : 1) * (0.03 + k * 0.008) * dt; // counter-rotating rings
+          mesh.userData.rocks.forEach((rock, i) => {
+            rock.rx += rock.sx * dt;
+            rock.ry += rock.sy * dt;
+            d.position.copy(rock.p);
+            d.scale.copy(rock.s);
+            d.rotation.set(rock.rx, rock.ry, 0);
+            d.updateMatrix();
+            mesh.setMatrixAt(i, d.matrix);
+          });
+          mesh.instanceMatrix.needsUpdate = true;
+        });
+      }
+
       addDistantRocks({
         count = 2000,                      // total rocks
         center = new THREE.Vector3(),      // middle of your track
@@ -4419,6 +4503,8 @@ this.link.on('action', ({ name, reason }) => {
 
           const n = Math.floor(count / SHAPES) + (k < count % SHAPES ? 1 : 0);
           const mesh = new THREE.InstancedMesh(geo, material, n);
+          mesh.position.copy(center); // so rotating the mesh turns the ring around the track
+          mesh.userData.rocks = [];
           for (let i = 0; i < n; i++) {
             let tries = 0;
             do {
@@ -4429,13 +4515,20 @@ this.link.on('action', ({ name, reason }) => {
                 center.y + (rand() + rand() - 1) * height,     // denser near the middle
                 center.z + Math.sin(a) * r
               );
-            } while (++tries < 20 &&
-              keepOut.some((z) => dummy.position.distanceTo(z.position) < z.radius));
+            } while (++tries < 20 && keepOut.some((z) => Math.hypot(
+              // distance to the rock's whole circular path, not just its start
+              Math.hypot(dummy.position.x - center.x, dummy.position.z - center.z) -
+              Math.hypot(z.position.x - center.x, z.position.z - center.z),
+              dummy.position.y - z.position.y) < z.radius));
+            dummy.position.sub(center);
             dummy.rotation.set(rand() * 6.28, rand() * 6.28, rand() * 6.28);
             const size = minSize + Math.pow(rand(), 3) * (maxSize - minSize);  // mostly small
             dummy.scale.set(size, size * (0.6 + rand() * 0.5), size * (0.8 + rand() * 0.5));
             dummy.updateMatrix();
             mesh.setMatrixAt(i, dummy.matrix);
+            mesh.userData.rocks.push({ p: dummy.position.clone(), s: dummy.scale.clone(),
+              rx: dummy.rotation.x, ry: dummy.rotation.y,
+              sx: (rand() < 0.5 ? -1 : 1) * (0.5 + rand()), sy: (rand() < 0.5 ? -1 : 1) * (0.5 + rand()) });
             mesh.setColorAt(i, palette[Math.floor(rand() * palette.length)]);
           }
           group.add(mesh);
@@ -4571,35 +4664,6 @@ this.link.on('action', ({ name, reason }) => {
           );
           moon.position.set(-480, 140, 560);
           this.scene.add(moon);
-
-          // Asteroid field
-          const asteroidGeos = [1, 2, 3].map((seed) => this.makeRockGeometry(seed));   // Step 2
-          const asteroidMat = new THREE.MeshStandardMaterial({
-            color: 0x2c354d,
-            roughness: 0.85,
-            metalness: 0.25,
-            vertexColors: true,
-            flatShading: true
-          });
-
-          for (let i = 0; i < 80; i++) {
-            const ast = new THREE.Mesh(asteroidGeos[i % 3], asteroidMat);
-            const angle = (i / 80) * Math.PI * 2;
-            const radius = 140 + Math.random() * 520;
-            ast.position.set(
-              180 + Math.cos(angle) * radius,
-              -60 + Math.random() * 190,
-              Math.sin(angle) * radius
-            );
-            const scale = 3 + Math.random() * 13;
-            ast.scale.set(scale, scale * 0.78, scale * 0.9);
-            ast.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
-            this.scene.add(ast);
-            this.asteroids.push({
-              mesh: ast,
-              rotSpeed: (Math.random() - 0.5) * 0.35
-            });
-          }
         }
 
         _buildTrackMeshes() {
@@ -5284,9 +5348,7 @@ switchCamera() {
             return;
           }
 
-          for (let i = 0; i < this.asteroids.length; i++) {
-            this.asteroids[i].mesh.rotation.y += this.asteroids[i].rotSpeed * Math.min(0.05, dt);
-          }
+          this.animateRocks(dt, elapsedSec);
 
           const controls = this._getResolvedControls();
 
