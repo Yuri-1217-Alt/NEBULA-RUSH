@@ -3253,7 +3253,7 @@ window.NebulaShared = {
               width: 11.5,
               bankAngle: 0,
               isJumpRamp: false,
-              isBoostTunnel: u >= 0.3 && u <= 0.7,
+              isBoostTunnel: false, // no tunnel boost or refill on the shortcut
               isShortcut: true
             });
           }
@@ -3538,11 +3538,12 @@ if (wantNitro && this.nitroEnergy > 0.5 && (accelerate || t > 0 || this.forwardS
   this.nitroEnergy = Math.max(0, this.nitroEnergy - 26 * clampedDt);
 } else {
   this.isNitroActive = false;
-  this.nitroEnergy = Math.min(100, this.nitroEnergy + 5.5 * clampedDt);
+  if (this.branch !== 'shortcut') this.nitroEnergy = Math.min(100, this.nitroEnergy + 5.5 * clampedDt);
 }
 const inBoostTunnel = this.track.projectPosition(this.position, this.branch).sample.isBoostTunnel && this.grounded;
 if (inBoostTunnel) this.nitroEnergy = 100;
 
+const bonus = this.branch === 'shortcut' ? 1.12 : 1; // mild, steady +12%
 let v = this.forwardSpeed;
 const drag = (14 + Math.abs(v) * 0.16) * clampedDt;
 const toZero = (step) => Math.sign(v) * Math.max(0, Math.abs(v) - step);
@@ -3553,8 +3554,8 @@ if (brake) {
   else v += THREE.MathUtils.clamp(30 * t - v, -30 * clampedDt, 30 * clampedDt); // reverse
 } else if (accelerate || t > 0 || this.isNitroActive || inBoostTunnel) {
   const boosted = this.isNitroActive || inBoostTunnel;
-  const limit = boosted ? this.nitroMaxSpeed : this.baseMaxSpeed * (accelerate ? 1 : t);
-  const thrust = 46 + (this.isNitroActive ? 34 : 0) + (inBoostTunnel ? 26 : 0);
+  const limit = bonus * (boosted ? this.nitroMaxSpeed : this.baseMaxSpeed * (accelerate ? 1 : t));
+  const thrust = bonus * (46 + (this.isNitroActive ? 34 : 0) + (inBoostTunnel ? 26 : 0));
   if (v < limit) v = Math.min(limit, v + thrust * clampedDt);
   else if (v > this.baseMaxSpeed) v = THREE.MathUtils.lerp(v, limit, clampedDt * 4);
   else v = Math.max(limit, v - drag);
