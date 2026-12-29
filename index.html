@@ -1323,6 +1323,18 @@
   z-index: 50; pointer-events: none; background: rgba(0,0,0,.55); border: 1px solid #fff6; border-radius: 7px; }
 #ctrl-throttle-gauge::after { content: ''; position: absolute; top: 50%; left: -5px; right: -5px; height: 2px; background: #fff; }
 #ctrl-thr-fill { position: absolute; left: 0; right: 0; bottom: 50%; height: 0; }
+html:has(body.controller-mode), body.controller-mode { position: fixed; inset: 0; width: 100%; overflow: hidden; overscroll-behavior: none; }
+#ctrl-rotate-overlay { z-index: 300; background: #000; color: #fff; }
+#ctrl-rotate-overlay p { color: #fff; }
+#ctrl-rotate-overlay h2 { font-size: 1.25rem; color: #ffe600; }
+.rotate-icon.spin { animation: turn 1.8s ease-in-out infinite; }
+@keyframes turn { 0%,20% { transform: rotate(0); } 70%,100% { transform: rotate(-90deg); } }
+.ctrl-settings-card, .rotate-card { max-height: 100%; overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .ctrl-telemetry-strip { display: none; }
+  .rotate-card { gap: 6px; }
+  .rotate-card .rotate-icon { font-size: 1.8rem; }
+}
 </style>
 </head>
 <body>
@@ -1576,11 +1588,11 @@
     <!-- Portrait Orientation Prompt -->
     <div id="ctrl-rotate-overlay" class="ctrl-modal-overlay hidden">
       <div class="rotate-card">
-        <div class="rotate-icon">📱↻</div>
-        <h2>請將手機橫放</h2>
-        <p>請將螢幕旋轉為橫向，像方向盤一樣雙手握持，獲得最佳三區觸控與陀螺儀體感體驗。</p>
+        <div class="rotate-icon spin" aria-hidden="true">📱</div>
+        <h2>請將手機橫放以開始遊玩<br>(Rotate your phone to landscape)</h2>
+        <p>遊戲操作已暫停。若畫面沒有跟著轉，請先關閉手機的「直向鎖定」。</p>
         <button id="btn-ctrl-dismiss-rotate" class="ctrl-btn-action highlight" type="button">
-          仍然繼續
+          全螢幕並鎖定橫向
         </button>
       </div>
     </div>
@@ -2631,9 +2643,18 @@ _handleIncoming(msg) {
             this.el.settingsModal.classList.add('hidden');
           });
 
-          this.el.btnDismissRotate.addEventListener('click', () => {
-            this.el.rotateOverlay.classList.add('hidden');
+          // Bubble phase: the button's own handler (iOS sensor permission) runs first.
+          document.addEventListener('click', (e) => {
+            if (e.target.closest('button')) this._goFullscreenLandscape();
           });
+          [this.el.zoneBrake, this.el.zoneNitro].forEach((z) =>
+            z.addEventListener('pointerup', () => this._goFullscreenLandscape()));
+          window.matchMedia('(orientation: portrait)')
+            .addEventListener?.('change', () => this._checkPortrait());
+          document.addEventListener('touchmove', (e) => {
+            if (!e.target.closest('.ctrl-settings-card, .rotate-card')) e.preventDefault();
+          }, { passive: false });
+          document.addEventListener('gesturestart', (e) => e.preventDefault());
 
           this.el.rngSens.addEventListener('input', (e) => {
             this.gyro.sensitivity = parseFloat(e.target.value);
@@ -2667,7 +2688,9 @@ _handleIncoming(msg) {
 
           window.addEventListener('resize', () => this._checkPortrait());
           window.addEventListener('orientationchange', () => {
-            this._resetNeutral();
+            // Keep the calibrated holding angle; only drop filtered values.
+            this.gyro.steer = this.gyro.throttle = 0;
+            this._holdUntil = Date.now() + 500;
             this._checkPortrait();
           });
         }
@@ -2761,7 +2784,10 @@ _handleIncoming(msg) {
 
         _getScreenRotation() {
           let angle = 0;
-          if (screen.orientation && typeof screen.orientation.angle === 'number') {
+          const isIOS = typeof window.DeviceOrientationEvent?.requestPermission === 'function';
+          if (isIOS && typeof window.orientation === 'number') {
+            angle = window.orientation;
+          } else if (screen.orientation && typeof screen.orientation.angle === 'number') {
             angle = screen.orientation.angle;
           } else if (typeof window.orientation === 'number') {
             angle = window.orientation;
@@ -2792,6 +2818,7 @@ _handleIncoming(msg) {
             this._showToast(okMsg, 'success', 2600);
           }
 
+          if (this.portraitBlocked || Date.now() < (this._holdUntil || 0)) return;
           // 由重力方向計算角度。直接使用 beta / gamma 時，手機接近直立會突然跳 180°
           const toRad = Math.PI / 180;
           const beta = ev.beta * toRad;
@@ -2856,12 +2883,35 @@ _shapeAxis(deltaDeg) {
         }
 
         _checkPortrait() {
-          const isPortrait = window.innerHeight > window.innerWidth + 16;
-          this.el.rotateOverlay.classList.toggle('hidden', !isPortrait);
+          const portrait = window.matchMedia('(orientation: portrait)').matches;
+          this.el.rotateOverlay.classList.toggle('hidden', !portrait);
+          if (portrait === this.portraitBlocked) return;
+          this.portraitBlocked = portrait;
+          this.activePointers.clear();
+          this.gyro.steer = this.gyro.throttle = 0;
+          this._holdUntil = Date.now() + 500; // let the phone settle after turning
+          this._recomputeTouches();
+          this._transmit();
+        }
+
+        async _goFullscreenLandscape() {
+          const root = document.documentElement;
+          try {
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+              const request = root.requestFullscreen || root.webkitRequestFullscreen;
+              if (request) await request.call(root);
+            }
+          } catch (_) {}
+          try {
+            await screen.orientation.lock('landscape');
+          } catch (_) {} // unsupported (e.g. iPhone): the overlay covers this
         }
 
         _inputs() {
-  const tilt = this.gyro.active && this._gyroHasData;
+          if (this.portraitBlocked) {
+            return { tilt: false, brake: false, throttle: 0, nitro: false, steer: 0 };
+          }
+          const tilt = this.gyro.active && this._gyroHasData;
   const brake = this.rawButtons.brake;
   const throttle = tilt && !brake ? this.gyro.throttle : 0;
   const nitro = !brake && throttle >= 0 && this.telemetry.nitro > 1 && this.rawButtons.nitro;
