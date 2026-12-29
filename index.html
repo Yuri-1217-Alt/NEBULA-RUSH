@@ -1335,6 +1335,8 @@ html:has(body.controller-mode), body.controller-mode { position: fixed; inset: 0
   .rotate-card { gap: 6px; }
   .rotate-card .rotate-icon { font-size: 1.8rem; }
 }
+.ctrl-count { position: fixed; inset: 0; z-index: 55; display: flex; align-items: center; justify-content: center;
+  pointer-events: none; font-size: 28vh; font-weight: 900; color: #00f3ff; text-shadow: 0 0 30px #000, 0 0 16px #00f3ff; }
 </style>
 </head>
 <body>
@@ -1630,6 +1632,7 @@ html:has(body.controller-mode), body.controller-mode { position: fixed; inset: 0
     </header>
 
     <div id="ctrl-throttle-gauge"><div id="ctrl-thr-fill"></div></div>
+ <div id="ctrl-count" class="ctrl-count hidden"></div>
  <!-- Non-blocking Toast Banner -->
     <div id="ctrl-toast" class="ctrl-toast hidden"></div>
 
@@ -2427,6 +2430,7 @@ _handleIncoming(msg) {
             this.el.connDot.className = 'status-dot green';
             this.el.connLabel.textContent = '已連線';
             this._showToast('✓ 已連線至房間 ' + this.roomCode, 'success', 2400);
+ this._updateHold(true);
           });
 
           this.link.on('disconnected', () => {
@@ -2444,13 +2448,14 @@ _handleIncoming(msg) {
               this.el.connLabel.textContent = '已連線';
             }
             this.telemetry = Object.assign({}, this.telemetry, data);
+ this._showCountdown(data);
             this.el.speedVal.textContent = Math.round(data.speedKmh || 0);
             const pct = Math.max(0, Math.min(100, Math.round(data.nitro == null ? 100 : data.nitro)));
             this.el.nitroPct.textContent = pct + '%';
             this.el.nitroFill.style.height = pct + '%';
             this.el.zoneNitro.classList.toggle('depleted', pct <= 1);
 
-            if (data.raceState === 'RACING' || data.raceState === 'COUNTDOWN') {
+            if (['RACING', 'COUNTDOWN', 'RESUMING'].includes(data.raceState)) {
               this.el.btnStartRace.classList.add('hidden');
             } else {
               this.el.btnStartRace.classList.remove('hidden');
@@ -2602,7 +2607,8 @@ _handleIncoming(msg) {
 
           const zeroGyro = () => {
             this.gyro.needsZero = true;
-            this.gyro.steer = 0;
+ this.gyro.throttle = 0;
+ this.gyro.steer = 0;
             this.gyro.pitch = 0;
             const msg = '已將目前握姿設為中立位置。';
             this.el.diagMsg.textContent = msg;
@@ -2643,6 +2649,10 @@ _handleIncoming(msg) {
             this.el.settingsModal.classList.add('hidden');
           });
 
+          window.addEventListener('blur', () => { this._blurred = true; this._updateHold(); });
+          window.addEventListener('focus', () => { this._blurred = false; this._updateHold(); });
+          window.addEventListener('pointerdown', () => { this._blurred = false; this._updateHold(); }, true);
+          document.addEventListener('visibilitychange', () => this._updateHold());
           // Bubble phase: the button's own handler (iOS sensor permission) runs first.
           document.addEventListener('click', (e) => {
             if (e.target.closest('button')) this._goFullscreenLandscape();
@@ -2846,7 +2856,7 @@ _handleIncoming(msg) {
           const pitchDeg = Math.atan2(upZ, sy) / toRad;
 
           if (this.gyro.needsZero) {
-  this.gyro.zeroSteer = steerDeg;
+  this.gyro.zeroSteer = Math.max(-15, Math.min(15, steerDeg));
 }
 if (this.gyro.needsZero || this.gyro.needsPitchZero) {
   this.gyro.zeroPitch = pitchDeg;
@@ -2890,8 +2900,30 @@ _shapeAxis(deltaDeg) {
           this.activePointers.clear();
           this.gyro.steer = this.gyro.throttle = 0;
           this._holdUntil = Date.now() + 500; // let the phone settle after turning
+          this._updateHold();
+        }
+
+        _updateHold(force) {
+          const held = Boolean(this.portraitBlocked || document.hidden || this._blurred);
+          if (held === this.held && !force) return;
+          this.held = held;
+          this.activePointers.clear();
+          this.gyro.steer = this.gyro.throttle = 0;
           this._recomputeTouches();
+          if (this.link) this.link.send('action', { name: held ? 'pause' : 'ready' });
           this._transmit();
+        }
+
+        _showCountdown(data) {
+          const el = document.getElementById('ctrl-count');
+          const text = data.count || (data.raceState === 'PAUSED' ? '暫停' : '');
+          el.textContent = text;
+          el.classList.toggle('hidden', !text);
+          // Re-zero the grip near the end of the resume countdown
+          if (data.raceState === 'RESUMING' && data.count === '1' && this._lastCount !== '1') {
+            this.gyro.needsZero = true;
+          }
+          this._lastCount = data.count;
         }
 
         async _goFullscreenLandscape() {
@@ -2908,7 +2940,7 @@ _shapeAxis(deltaDeg) {
         }
 
         _inputs() {
-          if (this.portraitBlocked) {
+          if (this.held) {
             return { tilt: false, brake: false, throttle: 0, nitro: false, steer: 0 };
           }
           const tilt = this.gyro.active && this._gyroHasData;
@@ -3594,7 +3626,7 @@ const speedFactor = THREE.MathUtils.clamp(
             0.55
           );
           const targetRoll = THREE.MathUtils.clamp(
-            -steerInput * 0.42 + sample.bankAngle,
+            -steerInput * 0.42, // road mesh is flat: no track bank
             -0.65,
             0.65
           );
@@ -3604,11 +3636,11 @@ const speedFactor = THREE.MathUtils.clamp(
             targetPitch,
             Math.min(1, clampedDt * 10)
           );
-          this.rollAngle = THREE.MathUtils.lerp(
-            this.rollAngle,
-            targetRoll,
-            Math.min(1, clampedDt * 10)
-          );
+          // Stiffer self-centering spring when steering is neutral
+          const centred = Math.abs(steerInput) < 0.01;
+          this.rollAngle = THREE.MathUtils.lerp(this.rollAngle, targetRoll,
+            1 - Math.exp(-clampedDt * (centred ? 16 : 10)));
+          if (centred && Math.abs(this.rollAngle) < 0.002) this.rollAngle = 0;
 
           if (!this.grounded) {
             this.activeZone = 'AIRBORNE!';
@@ -3948,6 +3980,15 @@ const speedFactor = THREE.MathUtils.clamp(
 
           this._bindKeyboardControls();
           this._bindUiEvents();
+          this.holds = { phone: false, pc: false };
+          const pcHold = (on) => {
+            // Same-browser test: focusing the phone tab must not pause the PC
+            if (on && this.link && ['local', 'storage'].includes(this.link.transport)) return;
+            this._setHold('pc', on);
+          };
+          window.addEventListener('blur', () => pcHold(true));
+          window.addEventListener('focus', () => pcHold(false));
+          document.addEventListener('visibilitychange', () => pcHold(document.hidden));
           this._initRoom(false);
  setInterval(() => { if (this.link && this.link.isConnected) this.link.ping(); }, 1000);
 
@@ -4168,7 +4209,8 @@ const speedFactor = THREE.MathUtils.clamp(
           });
 
           this.link.on('disconnected', () => {
-            this._resetRemoteInput('手機已斷線');
+            this.holds.phone = false;
+ this._resetRemoteInput('手機已斷線');
           });
 
           this.link.on('latency', (ms) => {
@@ -4186,6 +4228,8 @@ const speedFactor = THREE.MathUtils.clamp(
 });
 
 this.link.on('action', ({ name }) => {
+            if (name === 'pause') return this._setHold('phone', true);
+            if (name === 'ready') return this._setHold('phone', false);
             if (name === 'start_race') {
               this.audio.unlock();
               if (this.raceState === 'PAUSED') {
@@ -4216,8 +4260,8 @@ this.link.on('action', ({ name }) => {
             this.link.send('telemetry', {
               speedKmh: Math.abs(speedKmh || 0),
               nitro: this.physics ? this.physics.nitroEnergy : 100,
-              raceState: this.raceState
-            });
+              raceState: this.raceState,
+ count: this.count || '' });
           }
         }
 
@@ -4718,10 +4762,10 @@ this.link.on('action', ({ name }) => {
                 this.switchCamera();
                 break;
               case 'Escape':
-                if (this.raceState === 'RACING' || this.raceState === 'PAUSED') {
-                  this.togglePause();
-                }
-                break;
+                if (['RACING', 'PAUSED', 'RESUMING'].includes(this.raceState)) {
+ this.togglePause();
+ }
+ break;
               case 'KeyR':
                 if (this.raceState === 'RACING') {
                   this.physics.respawnOnTrack();
@@ -4837,10 +4881,10 @@ this.link.on('action', ({ name }) => {
 
           this.el.btnHudCam.addEventListener('click', () => this.switchCamera());
           this.el.btnHudQr.addEventListener('click', () => {
-            if (this.raceState === 'RACING') {
-              this.raceState = 'PAUSED';
-              this._pushTelemetryNow(this.physics.forwardSpeed * 3.6);
-            }
+            if (['RACING', 'RESUMING', 'COUNTDOWN'].includes(this.raceState)) {
+ this.autoPaused = false;
+ this._freeze();
+ }
             this.el.pauseOverlay.classList.add('hidden');
             this.el.lobbyOverlay.classList.remove('hidden');
           });
@@ -4853,7 +4897,7 @@ this.link.on('action', ({ name }) => {
           });
 
           this.el.btnHudPause.addEventListener('click', () => {
-            if (this.raceState === 'RACING' || this.raceState === 'PAUSED') {
+ if (['RACING', 'PAUSED', 'RESUMING'].includes(this.raceState)) {
               this.togglePause();
             }
           });
@@ -4961,6 +5005,7 @@ const now = performance.now();
 const k = 1 - Math.exp(-Math.min(100, now - (this._smoothAt || now)) / 25);
 this._smoothAt = now;
 this._steer = fresh ? (this._steer || 0) + (r.steer - (this._steer || 0)) * k : 0;
+if (Math.abs(this._steer) < 0.01 && !r.steer) this._steer = 0;
 this._thr = fresh ? (this._thr || 0) + (r.throttle - (this._thr || 0)) * k : 0;
 
 const brake = kb.brake || (fresh && r.brake);
@@ -5004,15 +5049,16 @@ switchCamera() {
 
           const steps = ['3', '2', '1', 'GO!'];
           let i = 0;
-          this.el.countdownText.textContent = steps[0];
+          this.count = this.el.countdownText.textContent = steps[0];
           this.el.countdownOverlay.classList.remove('hidden');
           this.audio.playCountdown(false);
 
           this._countdownTimer = setInterval(() => {
             i++;
             if (i < steps.length) {
-              this.el.countdownText.textContent = steps[i];
-              const isGo = steps[i] === 'GO!';
+              this.count = this.el.countdownText.textContent = steps[i];
+ this._pushTelemetryNow(0);
+ const isGo = steps[i] === 'GO!';
               this.audio.playCountdown(isGo);
               if (isGo) {
                 this.raceState = 'RACING';
@@ -5022,22 +5068,79 @@ switchCamera() {
             } else {
               clearInterval(this._countdownTimer);
               this._countdownTimer = null;
+              this.count = '';
               this.el.countdownOverlay.classList.add('hidden');
             }
           }, 800);
+          this.autoPaused = false;
+          if (this._held()) this._setHold(this.holds.phone ? 'phone' : 'pc', true);
         }
 
         togglePause() {
-          if (this.raceState === 'RACING') {
-            this.raceState = 'PAUSED';
+          if (this.raceState === 'PAUSED') {
+            this._resumeCountdown();
+          } else if (['RACING', 'RESUMING', 'COUNTDOWN'].includes(this.raceState)) {
+            this.autoPaused = false; // manual pause waits for a manual resume
+            this._freeze();
             this.el.pauseOverlay.classList.remove('hidden');
-            this._pushTelemetryNow(this.physics.forwardSpeed * 3.6);
-          } else if (this.raceState === 'PAUSED') {
-            this.raceState = 'RACING';
-            this.el.pauseOverlay.classList.add('hidden');
-            this.lastFrameTime = performance.now();
-            this._pushTelemetryNow(this.physics.forwardSpeed * 3.6);
           }
+        }
+
+        _held() {
+          return this.holds.phone || this.holds.pc;
+        }
+
+        _freeze() {
+          clearInterval(this._countdownTimer);
+          this._countdownTimer = null;
+          this.count = '';
+          this.el.countdownOverlay.classList.add('hidden');
+          this.raceState = 'PAUSED';
+          this.keyboardInput = {};
+          this.audio.updateEngine(0, false, false);
+          this._pushTelemetryNow(this.physics.forwardSpeed * 3.6);
+        }
+
+        _setHold(source, on) {
+          this.holds[source] = on;
+          if (on) {
+            if (['RACING', 'RESUMING', 'COUNTDOWN'].includes(this.raceState)) {
+              this.autoPaused = true;
+              this._freeze();
+              this.el.pauseOverlay.classList.remove('hidden');
+            }
+          } else if (this.autoPaused && this.raceState === 'PAUSED' && !this._held() &&
+              this.el.lobbyOverlay.classList.contains('hidden')) {
+            this._resumeCountdown();
+          }
+        }
+
+        _resumeCountdown() {
+          if (this._held()) return;
+          clearInterval(this._countdownTimer);
+          this.autoPaused = false;
+          this.raceState = 'RESUMING';
+          this.el.pauseOverlay.classList.add('hidden');
+          this.el.countdownOverlay.classList.remove('hidden');
+          const steps = ['3', '2', '1', 'GO!'];
+          let i = 0;
+          const show = () => {
+            this.count = this.el.countdownText.textContent = steps[i];
+            this.audio.playCountdown(steps[i] === 'GO!');
+            if (steps[i] === 'GO!') {
+              this.raceState = 'RACING';
+              this.lastFrameTime = performance.now();
+            }
+            this._pushTelemetryNow(this.physics.forwardSpeed * 3.6);
+          };
+          show();
+          this._countdownTimer = setInterval(() => {
+            if (++i < steps.length) return show();
+            clearInterval(this._countdownTimer);
+            this._countdownTimer = null;
+            this.count = '';
+            this.el.countdownOverlay.classList.add('hidden');
+          }, 1000);
         }
 
         _formatTime(ms) {
