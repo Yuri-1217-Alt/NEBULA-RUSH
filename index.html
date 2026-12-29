@@ -4432,7 +4432,7 @@ this.link.on('action', ({ name, reason }) => {
           this.scene.add(mesh);
           const a = {
             mesh, r, y, bob, angle: pick(0, 6.28),
-            orbit: pick(20, 45) / r * (this.asteroids.length % 2 ? 1 : -1), // 20-45 units/s
+            orbit: pick(200, 450) / r * (this.asteroids.length % 2 ? 1 : -1), // 200-450 units/s
             spin: [spin(), spin(), spin()]
           };
           this.asteroids.push(a);
@@ -4452,7 +4452,7 @@ this.link.on('action', ({ name, reason }) => {
         if (!this.distantRocks || !dt) return;
         const d = this.dummy || (this.dummy = new THREE.Object3D());
         this.distantRocks.children.forEach((mesh, k) => {
-          mesh.rotation.y += (k % 2 ? -1 : 1) * (0.03 + k * 0.008) * dt; // counter-rotating rings
+          mesh.rotation.y += (k % 2 ? -1 : 1) * (0.3 + k * 0.08) * dt; // counter-rotating rings
           mesh.userData.rocks.forEach((rock, i) => {
             rock.rx += rock.sx * dt;
             rock.ry += rock.sy * dt;
