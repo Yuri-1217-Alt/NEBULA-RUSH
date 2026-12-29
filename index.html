@@ -3540,7 +3540,11 @@ if (wantNitro && this.nitroEnergy > 0.5 && (accelerate || t > 0 || this.forwardS
   this.isNitroActive = false;
   if (this.branch !== 'shortcut') this.nitroEnergy = Math.min(100, this.nitroEnergy + 5.5 * clampedDt);
 }
-const inBoostTunnel = this.track.projectPosition(this.position, this.branch).sample.isBoostTunnel && this.grounded;
+// All main-track triggers are locked out on the shortcut, and must be within 3.5 units vertically
+const onShortcut = this.branch === 'shortcut';
+const under = this.track.projectPosition(this.position, this.branch).sample;
+const inBoostTunnel = !onShortcut && this.grounded && under.isBoostTunnel &&
+  Math.abs(this.position.y - under.point.y) <= 3.5;
 if (inBoostTunnel) this.nitroEnergy = 100;
 
 const bonus = this.branch === 'shortcut' ? 1.12 : 1; // mild, steady +12%
@@ -3648,8 +3652,8 @@ const speedFactor = THREE.MathUtils.clamp(
           const rel = this.position.clone().sub(start.point);
           const along = rel.dot(start.tangent);
           if (sample.t > 0.4 && sample.t < 0.9) this.refillArmed = true;
-          if (this.refillArmed && this.lastAlong < 0 && along >= 0 &&
-              Math.abs(rel.dot(start.right)) < 14 && Math.abs(rel.y) < 8) {
+          if (this.branch !== 'shortcut' && this.refillArmed && this.lastAlong < 0 && along >= 0 &&
+              Math.abs(rel.dot(start.right)) < 14 && Math.abs(rel.y) <= 3.5) {
             this.nitroEnergy = 100;
             this.refillArmed = false;
           }
