@@ -1337,6 +1337,7 @@ html:has(body.controller-mode), body.controller-mode { position: fixed; inset: 0
 }
 .ctrl-count { position: fixed; inset: 0; z-index: 55; display: flex; align-items: center; justify-content: center;
   pointer-events: none; font-size: 28vh; font-weight: 900; color: #00f3ff; text-shadow: 0 0 30px #000, 0 0 16px #00f3ff; }
+.frozen .zone-alert { animation-play-state: paused; }
 </style>
 </head>
 <body>
@@ -2905,12 +2906,14 @@ _shapeAxis(deltaDeg) {
 
         _updateHold(force) {
           const held = Boolean(this.portraitBlocked || document.hidden || this._blurred);
-          if (held === this.held && !force) return;
+          const reason = this.portraitBlocked ? 'portrait' : 'tab';
+          if (held === this.held && reason === this._holdReason && !force) return;
           this.held = held;
+          this._holdReason = reason;
           this.activePointers.clear();
           this.gyro.steer = this.gyro.throttle = 0;
           this._recomputeTouches();
-          if (this.link) this.link.send('action', { name: held ? 'pause' : 'ready' });
+          if (this.link) this.link.send('action', { name: held ? 'pause' : 'ready', reason });
           this._transmit();
         }
 
@@ -3073,6 +3076,14 @@ window.NebulaShared = {
             this.engineOsc = osc;
             this.engineFilter = filter;
             this.engineGain = gain;
+          } catch (_) {}
+        }
+
+        silence() {
+          if (!this.engineGain || !this.ctx) return;
+          try {
+            this.engineGain.gain.cancelScheduledValues(this.ctx.currentTime);
+            this.engineGain.gain.setValueAtTime(0, this.ctx.currentTime);
           } catch (_) {}
         }
 
@@ -4227,8 +4238,8 @@ const speedFactor = THREE.MathUtils.clamp(
   if (!wasConnected) this._setControllerConnUI(true, '手機已連線');
 });
 
-this.link.on('action', ({ name }) => {
-            if (name === 'pause') return this._setHold('phone', true);
+this.link.on('action', ({ name, reason }) => {
+            if (name === 'pause') return this._setHold('phone', reason || true);
             if (name === 'ready') return this._setHold('phone', false);
             if (name === 'start_race') {
               this.audio.unlock();
@@ -4906,6 +4917,7 @@ this.link.on('action', ({ name }) => {
           this.el.btnToggleCamPause.addEventListener('click', () => this.switchCamera());
           this.el.btnRespawnPause.addEventListener('click', () => {
             this.physics.respawnOnTrack();
+            this.vehicle.updateVisuals(this.physics, { isNitroActive: false, isBraking: false }, this.simTime || 0);
             this.togglePause();
           });
           this.el.btnOpenQrPause.addEventListener('click', () => {
@@ -5020,6 +5032,9 @@ return { accelerate, brake, nitro, steer, pitch, throttle };
 
 switchCamera() {
           const newMode = this.cameraRig.toggleMode();
+          if (this.raceState === 'PAUSED' || this.raceState === 'RESUMING') {
+            this.cameraRig.update(0, this.physics, { isNitroActive: false }, this.simTime || 0);
+          }
           const isFirst = newMode === 'first';
           this.vehicle.setFirstPersonMode(isFirst);
           this.el.hudCameraMode.textContent = isFirst ? '第一人稱駕駛艙 [C]' : '第三人稱 [C]';
@@ -5073,7 +5088,10 @@ switchCamera() {
             }
           }, 800);
           this.autoPaused = false;
-          if (this._held()) this._setHold(this.holds.phone ? 'phone' : 'pc', true);
+          if (this._held()) {
+ const source = this.holds.phone ? 'phone' : 'pc';
+ this._setHold(source, this.holds[source]);
+ }
         }
 
         togglePause() {
@@ -5084,6 +5102,13 @@ switchCamera() {
             this._freeze();
             this.el.pauseOverlay.classList.remove('hidden');
           }
+        }
+
+        _showPauseReason() {
+          const why = this.holds.phone === 'portrait' ? '手機已轉直，'
+            : this.holds.phone ? '手機已切換畫面，'
+            : this.holds.pc ? '電腦視窗失去焦點，' : '';
+          this.el.pauseOverlay.querySelector('h2').textContent = 'PAUSED (' + why + '遊戲暫停中)';
         }
 
         _held() {
@@ -5097,12 +5122,14 @@ switchCamera() {
           this.el.countdownOverlay.classList.add('hidden');
           this.raceState = 'PAUSED';
           this.keyboardInput = {};
-          this.audio.updateEngine(0, false, false);
+          this.audio.silence();
+          this._showPauseReason();
           this._pushTelemetryNow(this.physics.forwardSpeed * 3.6);
         }
 
         _setHold(source, on) {
           this.holds[source] = on;
+          if (this.raceState === 'PAUSED') this._showPauseReason();
           if (on) {
             if (['RACING', 'RESUMING', 'COUNTDOWN'].includes(this.raceState)) {
               this.autoPaused = true;
@@ -5241,9 +5268,21 @@ switchCamera() {
         _loop(now) {
           requestAnimationFrame((t) => this._loop(t));
 
-          const dt = (now - this.lastFrameTime) / 1000;
+          const frozen = this.raceState === 'PAUSED' || this.raceState === 'RESUMING';
+          // Never negative, never a catch-up jump, zero while paused
+          const dt = frozen ? 0 : Math.min(0.05, Math.max(0, (now - this.lastFrameTime) / 1000));
           this.lastFrameTime = now;
-          const elapsedSec = now / 1000;
+          this.simTime = (this.simTime || 0) + dt; // effects run on game time only
+          const elapsedSec = this.simTime;
+          document.getElementById('hud-layer').classList.toggle('frozen', frozen);
+          if (frozen) {
+            if (now - this._lastTelemetryPush > 220) {
+              this._lastTelemetryPush = now;
+              this._pushTelemetryNow(this.physics.forwardSpeed * 3.6);
+            }
+            this.renderer.render(this.scene, this.camera);
+            return;
+          }
 
           for (let i = 0; i < this.asteroids.length; i++) {
             this.asteroids[i].mesh.rotation.y += this.asteroids[i].rotSpeed * Math.min(0.05, dt);
