@@ -1319,7 +1319,11 @@
         grid-template-columns: 1fr;
       }
     }
-  </style>
+  #ctrl-throttle-gauge { position: fixed; left: calc(50% - 7px); top: 25%; height: 50%; width: 14px;
+  z-index: 50; pointer-events: none; background: rgba(0,0,0,.55); border: 1px solid #fff6; border-radius: 7px; }
+#ctrl-throttle-gauge::after { content: ''; position: absolute; top: 50%; left: -5px; right: -5px; height: 2px; background: #fff; }
+#ctrl-thr-fill { position: absolute; left: 0; right: 0; bottom: 50%; height: 0; }
+</style>
 </head>
 <body>
   <!-- Main PC 3D Racing Application -->
@@ -1412,7 +1416,7 @@
             </div>
           </div>
           <div class="axis-box">
-            <span>俯仰</span>
+            <span>油門</span>
             <div class="axis-track">
               <div id="tel-pitch-indicator" class="axis-thumb"></div>
             </div>
@@ -1495,7 +1499,7 @@
               <div class="section-tag" style="margin-bottom: 10px">2. 操作與賽道系統</div>
               <ul class="control-guide">
                 <li><strong>握法：</strong>手機橫向直立、螢幕面向自己，像方向盤左右旋轉來轉彎</li>
-                <li><strong>往前傾 / 回到垂直：</strong>前傾加速，垂直煞車（需啟用陀螺儀）</li>
+                <li><strong>往前傾 / 回到垂直：</strong>前傾越多越快，回到握姿滑行，後傾煞車／倒車（需啟用陀螺儀）</li>
                 <li><strong>手機左半紅區：</strong>煞車（最高優先權，立即中斷加速與氮氣）</li>
                 <li><strong>手機右半藍區：</strong>氮氣推進（前傾加速時按住）</li>
                 <li><strong>左右方向鍵：</strong>備用轉向，可開關</li>
@@ -1607,13 +1611,14 @@
       <div class="ctrl-quick-actions">
         <button id="btn-ctrl-enable-gyro" class="ctrl-btn-action highlight" type="button">啟用陀螺儀</button>
         <button id="btn-ctrl-touch-steer" class="ctrl-btn-action active-green" type="button">方向鍵:開</button>
-        <button id="btn-ctrl-zero-tilt" class="ctrl-btn-action" type="button">水平歸零</button>
+        <button id="btn-ctrl-zero-tilt" class="ctrl-btn-action" type="button">設定握姿</button>
         <button id="btn-ctrl-start-race" class="ctrl-btn-action active-green" type="button">開始比賽</button>
         <button id="btn-ctrl-settings" class="ctrl-btn-action" type="button">⚙</button>
       </div>
     </header>
 
-    <!-- Non-blocking Toast Banner -->
+    <div id="ctrl-throttle-gauge"><div id="ctrl-thr-fill"></div></div>
+ <!-- Non-blocking Toast Banner -->
     <div id="ctrl-toast" class="ctrl-toast hidden"></div>
 
     <!-- Optional On-Screen Left/Right Steering Touch Pads -->
@@ -1653,7 +1658,7 @@
       <div class="rotate-card">
         <div class="rotate-icon">🧭</div>
         <h2>陀螺儀尚未開啟</h2>
-        <p id="ctrl-gyro-prompt-msg">開啟後用手機傾斜操控：直立煞車、前傾加速、左右旋轉轉向。</p>
+        <p id="ctrl-gyro-prompt-msg">開啟後：前傾加速、後傾煞車／倒車、左右旋轉轉向。</p>
         <button id="btn-prompt-gyro" class="ctrl-btn-action highlight" type="button">一鍵開啟陀螺儀</button>
         <button id="btn-prompt-skip" class="ctrl-btn-action" type="button">稍後再開 (未開啟前無法前進)</button>
       </div>
@@ -1705,9 +1710,9 @@
           <label class="slider-item">
             <div class="slider-top">
               <span>平滑濾波係數</span>
-              <strong id="lbl-smooth">0.28</strong>
+              <strong id="lbl-smooth">0.50</strong>
             </div>
-            <input id="rng-smooth" type="range" min="0.05" max="0.85" step="0.01" value="0.28" />
+            <input id="rng-smooth" type="range" min="0.05" max="0.85" step="0.01" value="0.5" />
           </label>
         </div>
 
@@ -2049,6 +2054,7 @@
             if (this.conn !== connection || this._destroyed) return;
             this.isConnected = true;
             this.transport = 'webrtc';
+ this._openFast(connection);
             this._emit('connected', { transport: 'webrtc' });
             this.send('hello', { ts: Date.now() });
           });
@@ -2082,7 +2088,27 @@
           });
         }
 
-        _handleIncoming(msg) {
+        _openFast(connection) {
+  try {
+    const ch = connection.peerConnection.createDataChannel('ctl',
+      { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 });
+    ch.onmessage = (e) => {
+      if (this.conn === connection && !this._destroyed) this._emit('control', JSON.parse(e.data));
+    };
+    this.fast = ch;
+  } catch (_) { this.fast = null; }
+}
+
+sendControl(packet) {
+  if (this.hasOpenWebRTC() && this.fast && this.fast.readyState === 'open') {
+    // Backed up? Skip this one; a newer state follows in 20 ms.
+    if (this.fast.bufferedAmount < 256) this.fast.send(JSON.stringify(packet));
+    return;
+  }
+  this.send('control', packet);
+}
+
+_handleIncoming(msg) {
           if (msg.type === 'ping') {
             this.send('pong', { clientTs: (msg.payload && msg.payload.ts) || Date.now() });
             return;
@@ -2178,7 +2204,9 @@
             sensitivity: 1.2,
             deadZone: 3.0,
             maxTilt: 35.0,
-            smoothing: 0.28,
+            smoothing: 0.5,
+ throttle: 0,
+ needsPitchZero: false,
             steer: 0,
             pitch: 0
           };
@@ -2196,7 +2224,7 @@
             this.el.diagMsg.textContent = '請輸入電腦畫面上的 6 碼房間代碼並點擊「手動連線」。';
           }
 
-          setInterval(() => this._transmit(), 40);
+          setInterval(() => this._transmit(), 20); // 50 Hz
           setInterval(() => {
             if (this.link && this.link.isConnected) this.link.ping();
           }, 2000);
@@ -2759,7 +2787,7 @@
             }
             this._setGyroButtonsState('active');
             this.el.gyroPrompt.classList.add('hidden');
-            const okMsg = '✓ 已啟動！手機直立＝煞車，往前傾＝加速，左右旋轉＝轉向';
+            const okMsg = '✓ 已啟動！目前握姿＝滑行，前傾＝加速，後傾＝煞車／倒車';
             this.el.diagMsg.textContent = okMsg;
             this._showToast(okMsg, 'success', 2600);
           }
@@ -2791,32 +2819,35 @@
           const pitchDeg = Math.atan2(upZ, sy) / toRad;
 
           if (this.gyro.needsZero) {
-            this.gyro.zeroSteer = steerDeg;
-            this.gyro.zeroPitch = pitchDeg;
-            this.gyro.needsZero = false;
-          }
+  this.gyro.zeroSteer = steerDeg;
+}
+if (this.gyro.needsZero || this.gyro.needsPitchZero) {
+  this.gyro.zeroPitch = pitchDeg;
+  this.gyro.needsZero = this.gyro.needsPitchZero = false;
+}
+const targetSteer = this._shapeAxis(steerDeg - this.gyro.zeroSteer);
+// Forward is positive. +/-5 deg deadzone, full scale at maxTilt.
+const lean = ((pitchDeg - this.gyro.zeroPitch + 540) % 360) - 180;
+const range = Math.max(5, this.gyro.maxTilt - 5);
+const targetThrottle = Math.sign(lean) * Math.min(1, Math.max(0, Math.abs(lean) - 5) / range);
+const alpha = Math.max(0.05, Math.min(0.95, this.gyro.smoothing));
+this.gyro.steer += (targetSteer - this.gyro.steer) * alpha;
+this.gyro.throttle += (targetThrottle - this.gyro.throttle) * alpha;
+if (Math.abs(this.gyro.steer) < 0.003) this.gyro.steer = 0;
+if (Math.abs(this.gyro.throttle) < 0.01) this.gyro.throttle = 0;
+this._showFeedback();
+}
 
-          const targetSteer = this._shapeAxis(steerDeg - this.gyro.zeroSteer);
-          // 上緣往前傾 (遠離自己) 超過 15° 加速；回到 8° 以內煞車
-          const lean = ((pitchDeg - this.gyro.zeroPitch + 540) % 360) - 180;
-          this.gyro.leanForward = lean > (this.gyro.leanForward ? 8 : 15);
-
-          const alpha = Math.max(0.05, Math.min(0.95, this.gyro.smoothing));
-          this.gyro.steer += (targetSteer - this.gyro.steer) * alpha;
-
-          if (Math.abs(this.gyro.steer) < 0.003) this.gyro.steer = 0;
-        }
-
-        // 中立握法：手機橫向直立、螢幕面向自己
+// 中立握法：手機橫向直立、螢幕面向自己
         _resetNeutral() {
-          this.gyro.needsZero = false;
-          this.gyro.zeroSteer = 0;
-          this.gyro.zeroPitch = 0;
-          this.gyro.steer = 0;
-          this.gyro.leanForward = false;
-        }
+  this.gyro.needsZero = false;
+  this.gyro.needsPitchZero = true; // first reading becomes the resting angle
+  this.gyro.zeroSteer = 0;
+  this.gyro.steer = 0;
+  this.gyro.throttle = 0;
+}
 
-        _shapeAxis(deltaDeg) {
+_shapeAxis(deltaDeg) {
           const absDeg = Math.abs(deltaDeg);
           if (absDeg <= this.gyro.deadZone) return 0;
           const range = Math.max(5, this.gyro.maxTilt - this.gyro.deadZone);
@@ -2829,43 +2860,43 @@
           this.el.rotateOverlay.classList.toggle('hidden', !isPortrait);
         }
 
-        _transmit() {
-          const tilt = this.gyro.active && this._gyroHasData;
-          const brake =
-            this.rawButtons.brake ||
-            (tilt && !this.gyro.leanForward);
-          const accelerate = !brake && tilt && this.gyro.leanForward;
-          const nitro = brake || this.telemetry.nitro <= 1 ? false : this.rawButtons.nitro;
+        _inputs() {
+  const tilt = this.gyro.active && this._gyroHasData;
+  const brake = this.rawButtons.brake;
+  const throttle = tilt && !brake ? this.gyro.throttle : 0;
+  const nitro = !brake && throttle >= 0 && this.telemetry.nitro > 1 && this.rawButtons.nitro;
+  const pad = (this.rawButtons.steerRight ? 1 : 0) - (this.rawButtons.steerLeft ? 1 : 0);
+  const steer = pad !== 0 ? pad : tilt ? this.gyro.steer : 0;
+  return { tilt, brake, throttle, nitro, steer };
+}
 
-          const padSteer =
-            (this.rawButtons.steerRight ? 1 : 0) - (this.rawButtons.steerLeft ? 1 : 0);
-          const steer = padSteer !== 0 ? padSteer : this.gyro.active ? this.gyro.steer : 0;
-          const pitch = 0; // 前後傾斜已用於油門，機身俯仰保持水平
-          this.el.zoneBrake.classList.toggle('pressed', brake);
+_showFeedback() {
+  const { tilt, brake, throttle, steer } = this._inputs();
+  const pct = Math.round(throttle * 100);
+  this.el.steerVal.textContent = Math.round(steer * 100) + '%';
+  this.el.pitchVal.textContent = tilt ? pct + '%' : '--';
+  this.el.steerDot.style.left = (50 + steer * 40) + '%';
+  this.el.horizonLine.style.transform = 'rotate(' + (steer * 28) + 'deg)';
+  const bar = document.getElementById('ctrl-thr-fill');
+  bar.style.height = Math.abs(pct) / 2 + '%';
+  bar.style.bottom = (pct >= 0 ? 50 : 50 - Math.abs(pct) / 2) + '%';
+  bar.style.background = pct >= 0 ? '#ffbe0b' : '#ff2a4b';
+  this.el.zoneBrake.classList.toggle('pressed', brake);
+}
 
-          const payload = {
-            accelerate,
-            brake,
-            nitro,
-            steer,
-            pitch,
-            ts: Date.now()
-          };
+_transmit() {
+  const { brake, throttle, nitro, steer } = this._inputs();
+  this._showFeedback();
+  const link = this.link;
+  if (link && (link.isConnected || link.transport)) {
+    // [timestamp, steer, throttle, flags: 1=brake 2=nitro]
+    link.sendControl([Date.now(), Math.round(steer * 1000) / 1000,
+      Math.round(throttle * 1000) / 1000, (brake ? 1 : 0) | (nitro ? 2 : 0)]);
+  }
+}
+}
 
-          if (this.link && (this.link.isConnected || this.link.transport === 'local' || this.link.transport === 'storage')) {
-            this.link.send('control', payload);
-          }
-
-          const steerPct = Math.round(steer * 100);
-          this.el.steerVal.textContent = (steerPct > 0 ? '+' : '') + steerPct + '%';
-          this.el.pitchVal.textContent = !tilt ? '--' : accelerate ? '加速' : brake ? '煞車' : '--';
-          this.el.steerDot.style.left = (50 + steer * 40) + '%';
-          this.el.steerDot.style.top = (50 - pitch * 40) + '%';
-          this.el.horizonLine.style.transform = 'rotate(' + (steer * 28) + 'deg)';
-        }
-      }
-
-      window.NebulaShared = {
+window.NebulaShared = {
         IS_CONTROLLER_MODE,
         DualDeviceLink,
         generateRoomCode,
@@ -3390,53 +3421,44 @@
           this.wallHitIntensity = Math.max(0, this.wallHitIntensity - clampedDt * 4);
 
           const brake = Boolean(controls.brake);
-          const accelerate = brake ? false : Boolean(controls.accelerate);
-          const wantNitro = brake ? false : Boolean(controls.nitro);
-          const steerInput = THREE.MathUtils.clamp(Number(controls.steer || 0), -1, 1);
-          const pitchInput = THREE.MathUtils.clamp(Number(controls.pitch || 0), -1, 1);
+const t = brake ? 0 : THREE.MathUtils.clamp(Number(controls.throttle || 0), -1, 1);
+const accelerate = !brake && Boolean(controls.accelerate);
+const wantNitro = !brake && t >= 0 && Boolean(controls.nitro);
+const steerInput = THREE.MathUtils.clamp(Number(controls.steer || 0), -1, 1);
+const pitchInput = THREE.MathUtils.clamp(Number(controls.pitch || 0), -1, 1);
+this.isBraking = brake || (t < 0 && this.forwardSpeed > 0);
 
-          this.isBraking = brake;
+if (wantNitro && this.nitroEnergy > 0.5 && (accelerate || t > 0 || this.forwardSpeed > 12)) {
+  this.isNitroActive = true;
+  this.nitroEnergy = Math.max(0, this.nitroEnergy - 26 * clampedDt);
+} else {
+  this.isNitroActive = false;
+  this.nitroEnergy = Math.min(100, this.nitroEnergy + 5.5 * clampedDt);
+}
+const inBoostTunnel = this.track.projectPosition(this.position).sample.isBoostTunnel && this.grounded;
+if (inBoostTunnel) this.nitroEnergy = Math.min(100, this.nitroEnergy + 38 * clampedDt);
 
-          if (wantNitro && this.nitroEnergy > 0.5 && (accelerate || this.forwardSpeed > 12)) {
-            this.isNitroActive = true;
-            this.nitroEnergy = Math.max(0, this.nitroEnergy - 26 * clampedDt);
-          } else {
-            this.isNitroActive = false;
-            this.nitroEnergy = Math.min(100, this.nitroEnergy + 5.5 * clampedDt);
-          }
+let v = this.forwardSpeed;
+const drag = (14 + Math.abs(v) * 0.16) * clampedDt;
+const toZero = (step) => Math.sign(v) * Math.max(0, Math.abs(v) - step);
+if (brake) {
+  v = toZero(78 * clampedDt);
+} else if (t < 0) {
+  if (v > 0) v = Math.max(0, v + 78 * t * clampedDt);
+  else v += THREE.MathUtils.clamp(30 * t - v, -30 * clampedDt, 30 * clampedDt); // reverse
+} else if (accelerate || t > 0 || this.isNitroActive || inBoostTunnel) {
+  const boosted = this.isNitroActive || inBoostTunnel;
+  const limit = boosted ? this.nitroMaxSpeed : this.baseMaxSpeed * (accelerate ? 1 : t);
+  const thrust = 46 + (this.isNitroActive ? 34 : 0) + (inBoostTunnel ? 26 : 0);
+  if (v < limit) v = Math.min(limit, v + thrust * clampedDt);
+  else if (v > this.baseMaxSpeed) v = THREE.MathUtils.lerp(v, limit, clampedDt * 4);
+  else v = Math.max(limit, v - drag);
+} else {
+  v = toZero(drag);
+}
+this.forwardSpeed = v;
 
-          const preProj = this.track.projectPosition(this.position);
-          const inBoostTunnel = preProj.sample.isBoostTunnel && this.grounded;
-
-          if (inBoostTunnel) {
-            this.nitroEnergy = Math.min(100, this.nitroEnergy + 38 * clampedDt);
-          }
-
-          const effectiveMaxSpeed =
-            this.isNitroActive || inBoostTunnel ? this.nitroMaxSpeed : this.baseMaxSpeed;
-
-          if (brake) {
-            this.forwardSpeed -= 78 * clampedDt;
-            if (this.forwardSpeed < 0) this.forwardSpeed = 0;
-          } else if (accelerate || this.isNitroActive || inBoostTunnel) {
-            let thrust = 46;
-            if (this.isNitroActive) thrust += 34;
-            if (inBoostTunnel) thrust += 26;
-            this.forwardSpeed += thrust * clampedDt;
-          } else {
-            this.forwardSpeed -= (14 + this.forwardSpeed * 0.16) * clampedDt;
-            if (this.forwardSpeed < 0) this.forwardSpeed = 0;
-          }
-
-          if (this.forwardSpeed > effectiveMaxSpeed) {
-            this.forwardSpeed = THREE.MathUtils.lerp(
-              this.forwardSpeed,
-              effectiveMaxSpeed,
-              clampedDt * 4
-            );
-          }
-
-          const speedFactor = THREE.MathUtils.clamp(
+const speedFactor = THREE.MathUtils.clamp(
             0.45 + (this.forwardSpeed / this.baseMaxSpeed) * 0.75,
             0.45,
             1.2
@@ -3549,7 +3571,7 @@
           }
 
           return {
-            speedKmh: this.forwardSpeed * 3.6,
+            speedKmh: Math.abs(this.forwardSpeed) * 3.6,
             nitroEnergy: this.nitroEnergy,
             isNitroActive: this.isNitroActive,
             isBraking: this.isBraking,
@@ -3697,7 +3719,7 @@
           this.mesh.rotation.x = physics.pitchAngle;
           this.mesh.rotation.z = physics.rollAngle;
 
-          const speedRatio = Math.min(1, physics.forwardSpeed / physics.baseMaxSpeed);
+          const speedRatio = Math.min(1, Math.abs(physics.forwardSpeed) / physics.baseMaxSpeed);
           const pulse = 0.92 + Math.sin(elapsedTime * 42) * 0.08;
           const lengthScale = telemetry.isNitroActive
             ? 2.4 * pulse
@@ -3877,6 +3899,7 @@
           this._bindKeyboardControls();
           this._bindUiEvents();
           this._initRoom(false);
+ setInterval(() => { if (this.link && this.link.isConnected) this.link.ping(); }, 1000);
 
           requestAnimationFrame((t) => this._loop(t));
         }
@@ -4103,17 +4126,16 @@
           });
 
           this.link.on('control', (data) => {
-            this.remoteInput.connected = true;
-            this.remoteInput.lastPacketAt = Date.now();
-            this.remoteInput.accelerate = Boolean(data.accelerate);
-            this.remoteInput.brake = Boolean(data.brake);
-            this.remoteInput.nitro = Boolean(data.nitro);
-            this.remoteInput.steer = Number(data.steer || 0);
-            this.remoteInput.pitch = Number(data.pitch || 0);
-            this._setControllerConnUI(true, '手機已連線');
-          });
+  const [seq, steer, throttle, flags] = data;
+  const r = this.remoteInput;
+  if (seq < (r.lastSeq || 0)) return; // late packet
+  const wasConnected = r.connected;
+  Object.assign(r, { lastSeq: seq, connected: true, lastPacketAt: Date.now(),
+    steer, throttle, brake: Boolean(flags & 1), nitro: Boolean(flags & 2) });
+  if (!wasConnected) this._setControllerConnUI(true, '手機已連線');
+});
 
-          this.link.on('action', ({ name }) => {
+this.link.on('action', ({ name }) => {
             if (name === 'start_race') {
               this.audio.unlock();
               if (this.raceState === 'PAUSED') {
@@ -4142,7 +4164,7 @@
         _pushTelemetryNow(speedKmh) {
           if (this.link) {
             this.link.send('telemetry', {
-              speedKmh: speedKmh || 0,
+              speedKmh: Math.abs(speedKmh || 0),
               nitro: this.physics ? this.physics.nitroEnergy : 100,
               raceState: this.raceState
             });
@@ -4164,6 +4186,8 @@
 
         _resetRemoteInput(label) {
           this.remoteInput.connected = false;
+ this.remoteInput.lastSeq = 0;
+ this.remoteInput.throttle = 0;
           this.remoteInput.accelerate = false;
           this.remoteInput.brake = false;
           this.remoteInput.nitro = false;
@@ -4880,29 +4904,26 @@
             this._resetRemoteInput('手機訊號逾時');
           }
 
-          const remoteFresh = this.remoteInput.connected && msSincePacket <= 900;
-          const kbSteer = (this.keyboardInput.right ? 1 : 0) - (this.keyboardInput.left ? 1 : 0);
-          const kbPitch =
-            (this.keyboardInput.pitchUp ? 1 : 0) - (this.keyboardInput.pitchDown ? 1 : 0);
+          const fresh = this.remoteInput.connected && msSincePacket <= 500;
+const r = this.remoteInput, kb = this.keyboardInput;
+// ~25 ms frame-rate independent smoothing between packets
+const now = performance.now();
+const k = 1 - Math.exp(-Math.min(100, now - (this._smoothAt || now)) / 25);
+this._smoothAt = now;
+this._steer = fresh ? (this._steer || 0) + (r.steer - (this._steer || 0)) * k : 0;
+this._thr = fresh ? (this._thr || 0) + (r.throttle - (this._thr || 0)) * k : 0;
 
-          const rawBrake =
-            this.keyboardInput.brake || (remoteFresh ? this.remoteInput.brake : false);
-          const rawAccel =
-            this.keyboardInput.accelerate || (remoteFresh ? this.remoteInput.accelerate : false);
-          const rawNitro =
-            this.keyboardInput.nitro || (remoteFresh ? this.remoteInput.nitro : false);
+const brake = kb.brake || (fresh && r.brake);
+const accelerate = !brake && kb.accelerate;
+const throttle = brake || kb.accelerate ? 0 : this._thr;
+const nitro = !brake && throttle >= 0 && (kb.nitro || (fresh && r.nitro));
+const kbSteer = (kb.right ? 1 : 0) - (kb.left ? 1 : 0);
+const steer = kbSteer !== 0 ? kbSteer : this._steer;
+const pitch = (kb.pitchUp ? 1 : 0) - (kb.pitchDown ? 1 : 0);
+return { accelerate, brake, nitro, steer, pitch, throttle };
+}
 
-          const brake = rawBrake;
-          const accelerate = brake ? false : rawAccel;
-          const nitro = brake ? false : rawNitro;
-
-          const steer = kbSteer !== 0 ? kbSteer : remoteFresh ? this.remoteInput.steer : 0;
-          const pitch = kbPitch !== 0 ? kbPitch : remoteFresh ? this.remoteInput.pitch : 0;
-
-          return { accelerate, brake, nitro, steer, pitch };
-        }
-
-        switchCamera() {
+switchCamera() {
           const newMode = this.cameraRig.toggleMode();
           const isFirst = newMode === 'first';
           this.vehicle.setFirstPersonMode(isFirst);
@@ -5052,15 +5073,15 @@
 
         _updateInputIndicators(controls, nitro) {
           this.el.telSteer.style.left = (50 + (controls.steer || 0) * 45) + '%';
-          this.el.telPitch.style.left = (50 + (controls.pitch || 0) * 45) + '%';
-          this.el.telBrake.classList.toggle('active', Boolean(controls.brake));
+          this.el.telPitch.style.left = (50 + (controls.throttle || 0) * 45) + '%';
+          this.el.telBrake.classList.toggle('active', Boolean(controls.brake) || controls.throttle < -0.01);
           this.el.telNitro.classList.toggle(
             'active',
             Boolean(controls.nitro) && !controls.brake && nitro > 1
           );
           this.el.telThrottle.classList.toggle(
             'active',
-            Boolean(controls.accelerate) && !controls.brake
+            (controls.accelerate || controls.throttle > 0.01) && !controls.brake
           );
         }
 
